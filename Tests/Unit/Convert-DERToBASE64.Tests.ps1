@@ -1,4 +1,4 @@
-BeforeAll {
+﻿BeforeAll {
     Import-Module "$PSScriptRoot\..\..\PSCertificateEnrollment.psd1" -Force
 }
 
@@ -24,7 +24,8 @@ Describe 'Convert-DERToBASE64' {
         InModuleScope PSCertificateEnrollment {
             # 04 03 41 42 43 - OCTET STRING "ABC"
             $Der = Convert-StringToDER -IdentifierOctets '04' -ContentOctets '414243'
-            [Convert]::FromBase64String((Convert-DERToBASE64 -String $Der)) | Should -Be ([byte[]](0x04, 0x03, 0x41, 0x42, 0x43))
+            [Convert]::FromBase64String((Convert-DERToBASE64 -String $Der)) |
+                Should -Be ([byte[]](0x04, 0x03, 0x41, 0x42, 0x43))
         }
     }
 
@@ -34,8 +35,8 @@ Describe 'Convert-DERToBASE64' {
         @{ Case = 'non-hex characters'; String = '30zz' }
     ) {
         InModuleScope PSCertificateEnrollment -Parameters @{ String = $String } {
-            param($String)
-            { Convert-DERToBASE64 -String $String } | Should -Throw -ErrorId 'ParameterArgumentValidationError,Convert-DERToBASE64'
+            { Convert-DERToBASE64 -String $String } |
+                Should -Throw -ErrorId 'ParameterArgumentValidationError,Convert-DERToBASE64'
         }
     }
 }

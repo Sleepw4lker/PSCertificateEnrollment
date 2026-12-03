@@ -1,7 +1,10 @@
-function Test-IsElevated {
-
-    # Its own function, so tests can mock the elevation check
+﻿function Test-IsElevated {
+    <#
+    .SYNOPSIS
+    Returns True if the current Process runs with Elevation (as Administrator).
+    #>
     [CmdletBinding()]
+    # Its own function, so tests can mock the elevation check
     [OutputType([Bool])]
     param()
 

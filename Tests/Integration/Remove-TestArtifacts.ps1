@@ -1,4 +1,4 @@
-<#
+﻿<#
     .SYNOPSIS
     Removes whatever the integration tests may have left in the CurrentUser certificate stores.
 
@@ -31,8 +31,7 @@ $InRoot | ForEach-Object { "Found in Root, remove by hand: $($_.Thumbprint) $($_
 
 if (-not ($Removed -or $InRoot)) {
     'No test certificates left behind.'
-}
-elseif ($FailIfFound) {
+} elseif ($FailIfFound) {
     "$($Removed.Count + $InRoot.Count) test certificate(s) were left behind by the test run."
     exit 1
 }

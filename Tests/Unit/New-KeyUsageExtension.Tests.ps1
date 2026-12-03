@@ -1,4 +1,4 @@
-BeforeAll {
+﻿BeforeAll {
     Import-Module "$PSScriptRoot\..\..\PSCertificateEnrollment.psd1" -Force
 }
 
@@ -10,7 +10,8 @@ Describe 'New-KeyUsageExtension' {
 
     It 'encodes DigitalSignature as a single-bit BIT STRING' {
         InModuleScope PSCertificateEnrollment {
-            $Result = [BitConverter]::ToString([Convert]::FromBase64String((New-KeyUsageExtension -KeyUsage DigitalSignature))) -replace '-'
+            $Result = [BitConverter]::ToString(
+                [Convert]::FromBase64String((New-KeyUsageExtension -KeyUsage DigitalSignature))) -replace '-'
 
             # 03 02 07 80                        BIT STRING, 7 unused bits, bit 0 (digitalSignature)
             $Result | Should -Be '03020780'
@@ -26,13 +27,15 @@ Describe 'New-KeyUsageExtension' {
 
             $Decoded = [System.Security.Cryptography.X509Certificates.X509KeyUsageExtension]::new(
                 [System.Security.Cryptography.AsnEncodedData]::new('2.5.29.15', $Bytes), $false)
-            $Decoded.KeyUsages | Should -Be ([System.Security.Cryptography.X509Certificates.X509KeyUsageFlags]'DigitalSignature, KeyEncipherment')
+            $Decoded.KeyUsages | Should -Be (
+                [System.Security.Cryptography.X509Certificates.X509KeyUsageFlags]'DigitalSignature, KeyEncipherment')
         }
     }
 
     It 'encodes the CA case KeyCertSign and CrlSign' {
         InModuleScope PSCertificateEnrollment {
-            $Result = [BitConverter]::ToString([Convert]::FromBase64String((New-KeyUsageExtension -KeyUsage KeyCertSign, CrlSign))) -replace '-'
+            $Result = [BitConverter]::ToString(
+                [Convert]::FromBase64String((New-KeyUsageExtension -KeyUsage KeyCertSign, CrlSign))) -replace '-'
 
             # 03 02 01 06                        BIT STRING, 1 unused bit, bits 5 and 6
             $Result | Should -Be '03020106'

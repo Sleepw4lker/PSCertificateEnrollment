@@ -1,4 +1,4 @@
-BeforeAll {
+﻿BeforeAll {
     Import-Module "$PSScriptRoot\..\..\PSCertificateEnrollment.psd1" -Force
 }
 

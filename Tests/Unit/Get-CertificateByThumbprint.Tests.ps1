@@ -1,4 +1,4 @@
-BeforeAll {
+﻿BeforeAll {
     Import-Module "$PSScriptRoot\..\..\PSCertificateEnrollment.psd1" -Force
     $Script:ValidThumbprint = '0123456789ABCDEF0123456789ABCDEF01234567'
 }

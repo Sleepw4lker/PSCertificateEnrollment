@@ -1,9 +1,17 @@
-function New-ExtendedKeyUsageExtension {
-
+﻿function New-ExtendedKeyUsageExtension {
+    <#
+    .SYNOPSIS
+    Returns the BASE64-encoded Enhanced Key Usage Extension.
+    #>
+    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '',
+        Justification = 'Builds an object in memory only, changes no state.')]
+    [CmdletBinding()]
+    [OutputType([System.String])]
     param(
+        # One or more Enhanced Key Usages, identified by their Friendly Name.
         [Alias("ExtendedKeyUsage")]
         [Alias("EnhancedKeyUsage")]
-        [Parameter(Mandatory=$True)]
+        [Parameter(Mandatory = $True)]
         [ValidateSet(
             "EnrollmentAgent",
             "ClientAuthentication",
@@ -26,11 +34,11 @@ function New-ExtendedKeyUsageExtension {
             "OCSPSigning",
             "RemoteDesktopAuthentication",
             "PrivateKeyArchival"
-            )]
+        )]
         [String[]]
         $Eku
     )
- 
+
     $EnhancedKeyUsageExtension = New-Object -ComObject X509Enrollment.CX509ExtensionEnhancedKeyUsage
     $EnhancedKeyUsageOids = New-Object -ComObject X509Enrollment.CObjectIds.1
 
@@ -49,8 +57,7 @@ function New-ExtendedKeyUsageExtension {
         $EnhancedKeyUsageExtension.InitializeEncode($EnhancedKeyUsageOids)
 
         return $EnhancedKeyUsageExtension.RawData($EncodingType.XCN_CRYPT_STRING_BASE64)
-    }
-    finally {
+    } finally {
         $EnhancedKeyUsageExtension | Unregister-ComObject
         $EnhancedKeyUsageOids | Unregister-ComObject
     }

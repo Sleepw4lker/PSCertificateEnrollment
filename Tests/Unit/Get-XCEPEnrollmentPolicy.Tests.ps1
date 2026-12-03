@@ -1,3 +1,7 @@
+﻿[Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidUsingComputerNameHardcoded', 'Get-XCEPEnrollmentPolicy',
+    Justification = 'Invoke-WebRequest is mocked: the -ComputerName values are test data and no host is contacted.')]
+param()
+
 BeforeAll {
     Import-Module "$PSScriptRoot\..\..\PSCertificateEnrollment.psd1" -Force
 
@@ -41,7 +45,8 @@ Describe 'Get-XCEPEnrollmentPolicy' {
     }
 
     It 'builds the URI from -Port and -Suffix' {
-        $null = Get-XCEPEnrollmentPolicy -ComputerName 'cep.contoso.com' -Port 8443 -Suffix 'ADPolicyProvider_CEP_UsernamePassword'
+        $null = Get-XCEPEnrollmentPolicy -ComputerName 'cep.contoso.com' -Port 8443 `
+            -Suffix 'ADPolicyProvider_CEP_UsernamePassword'
 
         Should -Invoke Invoke-WebRequest -ModuleName PSCertificateEnrollment -Times 1 -Exactly -ParameterFilter {
             $Uri -eq 'https://cep.contoso.com:8443/ADPolicyProvider_CEP_UsernamePassword/service.svc/CEP/'
@@ -62,7 +67,12 @@ Describe 'Get-XCEPEnrollmentPolicy' {
     }
 
     It 'returns nothing for a response other than 200' {
-        Mock Invoke-WebRequest -ModuleName PSCertificateEnrollment { [PSCustomObject]@{ StatusCode = 202; Content = '<policies/>' } }
+        Mock Invoke-WebRequest -ModuleName PSCertificateEnrollment {
+            [PSCustomObject]@{
+                StatusCode = 202
+                Content    = '<policies/>'
+            }
+        }
 
         Get-XCEPEnrollmentPolicy -ComputerName 'cep.contoso.com' | Should -BeNullOrEmpty
     }

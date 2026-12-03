@@ -1,4 +1,4 @@
-BeforeAll {
+﻿BeforeAll {
     Import-Module "$PSScriptRoot\..\..\PSCertificateEnrollment.psd1" -Force
 
     $Script:Identifier = 'a' * 40
@@ -36,7 +36,14 @@ Describe 'Remove-EnrollmentPolicy' {
     It 'refuses -MachineContext without elevation' {
         Mock Test-IsElevated -ModuleName PSCertificateEnrollment { $false }
 
-        { Remove-EnrollmentPolicy -Identifier $Script:Identifier -MachineContext -ErrorAction Stop } | Should -Throw '*Elevation*'
+        { Remove-EnrollmentPolicy -Identifier $Script:Identifier -MachineContext -ErrorAction Stop } |
+            Should -Throw '*Elevation*'
+        Should -Invoke Remove-Item -ModuleName PSCertificateEnrollment -Times 0 -Exactly
+    }
+
+    It 'removes nothing with -WhatIf' {
+        Remove-EnrollmentPolicy -Identifier $Script:Identifier -WhatIf
+
         Should -Invoke Remove-Item -ModuleName PSCertificateEnrollment -Times 0 -Exactly
     }
 
@@ -47,7 +54,8 @@ Describe 'Remove-EnrollmentPolicy' {
     }
 
     It 'rejects an identifier that is not a SHA-1 hash' {
-        { Remove-EnrollmentPolicy -Identifier 'not-a-hash' } | Should -Throw -ErrorId 'ParameterArgumentValidationError,Remove-EnrollmentPolicy'
+        { Remove-EnrollmentPolicy -Identifier 'not-a-hash' } |
+            Should -Throw -ErrorId 'ParameterArgumentValidationError,Remove-EnrollmentPolicy'
         Should -Invoke Remove-Item -ModuleName PSCertificateEnrollment -Times 0 -Exactly
     }
 }

@@ -1,4 +1,4 @@
-BeforeAll {
+﻿BeforeAll {
     Import-Module "$PSScriptRoot\..\..\PSCertificateEnrollment.psd1" -Force
 }
 
@@ -10,7 +10,8 @@ Describe 'New-CdpExtension' {
 
     It 'encodes a single URL as one DistributionPoint' {
         InModuleScope PSCertificateEnrollment {
-            $Result = [BitConverter]::ToString([Convert]::FromBase64String((New-CdpExtension -Url 'http://a/b.crl'))) -replace '-'
+            $Result = [BitConverter]::ToString(
+                [Convert]::FromBase64String((New-CdpExtension -Url 'http://a/b.crl'))) -replace '-'
 
             # 30 16                              SEQUENCE (CRLDistributionPoints)
             #   30 14                            SEQUENCE (DistributionPoint)
@@ -23,7 +24,8 @@ Describe 'New-CdpExtension' {
 
     It 'places multiple URLs under the fullName of a single DistributionPoint' {
         InModuleScope PSCertificateEnrollment {
-            $Result = [BitConverter]::ToString([Convert]::FromBase64String((New-CdpExtension -Url 'http://a/b.crl', 'http://c/d.crl'))) -replace '-'
+            $Result = [BitConverter]::ToString(
+                [Convert]::FromBase64String((New-CdpExtension -Url 'http://a/b.crl', 'http://c/d.crl'))) -replace '-'
 
             $Result | Should -Be ('30263024A022A020' +
                 '860E687474703A2F2F612F622E63726C' +

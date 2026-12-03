@@ -1,4 +1,4 @@
-BeforeAll {
+﻿BeforeAll {
     Import-Module "$PSScriptRoot\..\..\PSCertificateEnrollment.psd1" -Force
 }
 
@@ -26,7 +26,8 @@ Describe 'ConvertFrom-Base64ToPem' {
 
     It 'keeps a short input on one line' {
         InModuleScope PSCertificateEnrollment {
-            ConvertFrom-Base64ToPem -String 'MAA=' | Should -BeExactly "-----BEGIN CERTIFICATE-----`nMAA=`n-----END CERTIFICATE-----"
+            ConvertFrom-Base64ToPem -String 'MAA=' |
+                Should -BeExactly "-----BEGIN CERTIFICATE-----`nMAA=`n-----END CERTIFICATE-----"
         }
     }
 

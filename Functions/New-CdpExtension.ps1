@@ -1,12 +1,15 @@
-﻿<#
+﻿function New-CdpExtension {
+    <#
     .SYNOPSIS
     Returns BASE64 Encoded DER Object for the CDP Extension
-#>
-Function New-CdpExtension {
-
+    #>
+    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '',
+        Justification = 'Builds an object in memory only, changes no state.')]
     [cmdletbinding()]
+    [OutputType([System.String])]
     param (
-        [Parameter(Mandatory=$True)]
+        # One or more URLs to include.
+        [Parameter(Mandatory = $True)]
         [ValidateNotNullOrEmpty()]
         [string[]]
         $Url
@@ -17,8 +20,8 @@ Function New-CdpExtension {
         $Output = ''
 
         # Building the Nodes
-        
-        ForEach ($Entry in $Url) {
+
+        foreach ($Entry in $Url) {
 
             # uniformResourceIdentifier
             $Output += Convert-StringToDER `
@@ -29,21 +32,21 @@ Function New-CdpExtension {
 
         # Encapsulating our Nodes
 
-        # fullName 
+        # fullName
         $Output = Convert-StringToDER `
             -IdentifierOctets "A0" `
             -ContentOctets $Output
-        
+
         # distributionPoint
         $Output = Convert-StringToDER `
             -IdentifierOctets "A0" `
             -ContentOctets $Output
-        
+
         # Inner Sequence
         $Output = Convert-StringToDER `
             -IdentifierOctets "30" `
             -ContentOctets $Output
-        
+
         # Outer Sequence
         $Output = Convert-StringToDER `
             -IdentifierOctets "30" `

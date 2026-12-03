@@ -1,4 +1,4 @@
-BeforeAll {
+﻿BeforeAll {
     Import-Module "$PSScriptRoot\..\..\PSCertificateEnrollment.psd1" -Force
 }
 
@@ -40,7 +40,8 @@ Describe 'Unregister-ComObject' {
 
     It 'rejects an object that is not a COM object' {
         InModuleScope PSCertificateEnrollment {
-            { Unregister-ComObject -ComObject ([pscustomobject]@{}) } | Should -Throw -ErrorId 'ParameterArgumentTransformationError,Unregister-ComObject'
+            { Unregister-ComObject -ComObject ([pscustomobject]@{}) } |
+                Should -Throw -ErrorId 'ParameterArgumentTransformationError,Unregister-ComObject'
         }
     }
 }

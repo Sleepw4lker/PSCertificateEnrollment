@@ -1,105 +1,120 @@
-﻿<#
+﻿function Get-IssuedCertificate {
+    <#
     .SYNOPSIS
     Allows for Submission of a Certificate Request to a Certification Authority.
     Allows for retrieval of a previously issued Certificate from a Certification Authority.
 
-    .PARAMETER CertificateRequest
-    The BASE64 encoded Certificate Request to be submitted to the Certification Authority.
-
-    .PARAMETER RequestId
-    The Request Identifier that was given to a previously submitted Certificate Request.
-
-    .PARAMETER ConfigString
-    The Configuration String for the Certificate Authority to connect to, either
-    in the Form of "<Hostname>\<Common-Name-of-CA>" for a RPC/DCOM Enrollment or
-    in for Form of "https://<Hostname>/<Common-Name-of-CA>_CES_<Authentication-Type>/service.svc/CES"
-    for a WSTEP (Certificate Enrollment Web Service) Enrollment.
-
-    .PARAMETER CertificateTemplate
-    Optional: The name of the Certificate Template to request a Certificate from.
-    Must be used if the Certificate request does not contain this information.
-
-    .PARAMETER Credential
-    Credentials when performing a WSTEP Enrollment with Username/Password Authentication.
-
-    .PARAMETER ClientCertificate
-    Thumbprint of an authentication Certificate when performing a WSTEP Enrollment with Client Certificate Authentication.
-
-    .PARAMETER MachineContext
-    Uses the machine's identity for submitting the certificate request.
-
     .OUTPUTS
     An object representing the Enrollment/Retrieval result.
-#>
 
-Function Get-IssuedCertificate {
+    .EXAMPLE
+    New-CertificateRequest -Subject "CN=Test" |
+        Get-IssuedCertificate -ConfigString "ca01.mydomain.local\My Enterprise CA" -CertificateTemplate "UserTemplate"
 
+    Creates a Certificate Request and submits it to a Certification Authority via MS-WCCE (RPC/DCOM).
+
+    .EXAMPLE
+    $ConfigString = "https://ces01.mydomain.local/My%20Enterprise%20CA%201_CES_Kerberos/service.svc/CES"
+    New-CertificateRequest -Subject "CN=Test" |
+        Get-IssuedCertificate -ConfigString $ConfigString -CertificateTemplate "UserTemplate"
+
+    Creates a Certificate Request and submits it via MS-WSTEP (Certificate Enrollment Web Service), using Kerberos
+    Authentication.
+
+    .EXAMPLE
+    $ConfigString = "https://ces01.mydomain.local/My%20Enterprise%20CA%201_CES_UsernamePassword/service.svc/CES"
+    $Credential = Get-Credential
+    New-CertificateRequest -Subject "CN=Test" |
+        Get-IssuedCertificate -ConfigString $ConfigString -CertificateTemplate "UserTemplate" -Credential $Credential
+
+    Creates a Certificate Request and submits it via MS-WSTEP, using Username and Password Authentication.
+
+    .EXAMPLE
+    Get-IssuedCertificate -ConfigString "ca01.mydomain.local\My Enterprise CA" -RequestId 12345
+
+    Retrieves the issued Certificate for a previously submitted Certificate Request.
+    #>
     [CmdletBinding()]
+    [OutputType([System.Management.Automation.PSCustomObject])]
     param (
 
+        # The BASE64 encoded Certificate Request to be submitted to the Certification Authority.
         [Parameter(
-            ParameterSetName="Submit",
-            Mandatory=$True,
-            ValuefromPipeline=$True
-            )]
+            ParameterSetName = "Submit",
+            Mandatory = $True,
+            ValuefromPipeline = $True
+        )]
         [ValidateNotNullOrEmpty()]
         [String]
         $CertificateRequest,
 
+        # The Request Identifier that was given to a previously submitted Certificate Request.
         [Parameter(
-            ParameterSetName="Retrieve",
-            Mandatory=$True
-            )]
+            ParameterSetName = "Retrieve",
+            Mandatory = $True
+        )]
         [ValidateRange(1, [Int]::MaxValue)]
         [Int]
         $RequestId,
 
+        # Uses the machine's identity for submitting the certificate request.
         [Alias("Machine")]
-        [Parameter(Mandatory=$False)]
+        [Parameter(Mandatory = $False)]
         [Switch]
         $MachineContext,
 
+        # The Configuration String for the Certificate Authority to connect to, either in the Form of
+        # "<Hostname>\<Common-Name-of-CA>" for a RPC/DCOM Enrollment or in for Form of
+        # "https://<Hostname>/<Common-Name-of-CA>_CES_<Authentication-Type>/service.svc/CES" for a WSTEP (Certificate
+        # Enrollment Web Service) Enrollment.
         [Alias("Config")]
-        [Parameter(Mandatory=$True)]
+        [Parameter(Mandatory = $True)]
         [ValidateNotNullOrEmpty()]
         [String]
         $ConfigString,
-    
+
+        # Optional: The name of the Certificate Template to request a Certificate from.
+        # Must be used if the Certificate request does not contain this information.
         [Parameter(
-            ParameterSetName="Submit",
-            Mandatory=$False
-            )]
+            ParameterSetName = "Submit",
+            Mandatory = $False
+        )]
         [ValidateNotNullOrEmpty()]
         [String]
         $CertificateTemplate,
-        
-        [Parameter(Mandatory=$False)]
+
+        # Credentials when performing a WSTEP Enrollment with Username/Password Authentication.
+        [Parameter(Mandatory = $False)]
         [System.Management.Automation.PSCredential]
         $Credential,
 
-        [Parameter(Mandatory=$False)]
+        # Thumbprint of an authentication Certificate when performing a WSTEP Enrollment with Client Certificate
+        # Authentication.
+        [Parameter(Mandatory = $False)]
         [ValidatePattern("^[0-9a-fA-F]{40}$")]
         [String]
         $ClientCertificate,
 
+        # Additional Request Attributes to submit with the Certificate Request, each as "Name:Value".
         [Alias("Attrib")]
         [Parameter(
-            ParameterSetName="Submit",
-            Mandatory=$False
-            )]
+            ParameterSetName = "Submit",
+            Mandatory = $False
+        )]
         [String[]]
         $RequestAttributes
     )
-    
+
     begin {}
 
     process {
 
         # Ensuring we work with Elevation when using the machine identity
-        If ($MachineContext.IsPresent) {
+        if ($MachineContext.IsPresent) {
 
-            If (-not (Test-IsElevated)) {
-                Write-Error -Message "This must be run with Elevation (Run as Administrator) when using the Machine Context!" 
+            if (-not (Test-IsElevated)) {
+                Write-Error -Message ("This must be run with Elevation (Run as Administrator) " +
+                    "when using the Machine Context!")
                 return
             }
         }
@@ -109,15 +124,15 @@ Function Get-IssuedCertificate {
         try {
 
             # Configuring the Certificate Request Interface when using the WSTEP Protocol
-            If ($ConfigString.StartsWith("https://", [System.StringComparison]::OrdinalIgnoreCase)) {
+            if ($ConfigString.StartsWith("https://", [System.StringComparison]::OrdinalIgnoreCase)) {
 
                 # WSTEP with Username and Password Authentication
-                If ($ConfigString.EndsWith(
-                    "UsernamePassword/service.svc/CES", 
-                    [System.StringComparison]::OrdinalIgnoreCase
+                if ($ConfigString.EndsWith(
+                        "UsernamePassword/service.svc/CES",
+                        [System.StringComparison]::OrdinalIgnoreCase
                     )) {
 
-                    If ($Credential) {
+                    if ($Credential) {
 
                         # Zero the unmanaged copy of the password again as soon as it has been read
                         $PasswordBstr = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($Credential.Password)
@@ -128,25 +143,23 @@ Function Get-IssuedCertificate {
                                 $Credential.UserName,
                                 [Runtime.InteropServices.Marshal]::PtrToStringBSTR($PasswordBstr)
                             )
-                        }
-                        finally {
+                        } finally {
                             [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($PasswordBstr)
                         }
 
-                    }
-                    Else {
+                    } else {
                         Write-Error -Message "You must provide Authentication Credentials."
                         return
                     }
                 }
 
                 # WSTEP with Client Certificate Authentication
-                If ($ConfigString.EndsWith(
-                    "Certificate/service.svc/CES", 
-                    [System.StringComparison]::OrdinalIgnoreCase
+                if ($ConfigString.EndsWith(
+                        "Certificate/service.svc/CES",
+                        [System.StringComparison]::OrdinalIgnoreCase
                     )) {
 
-                    If ($ClientCertificate) {
+                    if ($ClientCertificate) {
 
                         $CertRequest.SetCredential(
                             [Int]$null, # no Window Handle
@@ -155,19 +168,18 @@ Function Get-IssuedCertificate {
                             [String]::Empty
                         )
 
-                    }
-                    Else {
+                    } else {
                         Write-Error -Message "You must provide a Client Authentication Certificate Thumbprint."
                         return
                     }
                 }
 
                 # WSTEP with Kerberos Authentication
-                If ($ConfigString.EndsWith(
-                    "Kerberos/service.svc/CES", 
-                    [System.StringComparison]::OrdinalIgnoreCase
+                if ($ConfigString.EndsWith(
+                        "Kerberos/service.svc/CES",
+                        [System.StringComparison]::OrdinalIgnoreCase
                     )) {
-    
+
                     $CertRequest.SetCredential(
                         [Int]$null, # no Window Handle
                         $X509EnrollmentAuthFlags.X509AuthKerberos,
@@ -179,33 +191,36 @@ Function Get-IssuedCertificate {
             }
 
             # Submit a Certificate Request
-            If ($CertificateRequest) {
+            if ($CertificateRequest) {
 
                 # Additional attributes can be specified here
 
                 # Names and values must be colon separated, while multiple name, value pairs must be newline separated.
-                # For example: CertificateTemplate:User\nEMail:User@Domain.com where the \n sequence is converted to a newline separator.
+                # For example: CertificateTemplate:User\nEMail:User@Domain.com where the \n sequence is converted to a
+                # newline separator.
 
-                If ($CertificateTemplate) {
-                    $RequestAttributes += "CertificateTemplate:$($CertificateTemplate)" # Names and values must be colon separated
+                if ($CertificateTemplate) {
+                    # Names and values must be colon separated
+                    $RequestAttributes += "CertificateTemplate:$($CertificateTemplate)"
                 }
 
                 $Flags = $RequestFlags.CR_IN_ENCODEANY
-            
-                If ($MachineContext.IsPresent) {
+
+                if ($MachineContext.IsPresent) {
                     $Flags = $Flags -bor $RequestFlags.CR_IN_MACHINE
                 }
 
                 $Status = $CertRequest.Submit(
                     $Flags,
                     $CertificateRequest,
-                    $($RequestAttributes -join [Environment]::NewLine), # multiple name, value pairs must be newline separated.
+                    # multiple name, value pairs must be newline separated.
+                    $($RequestAttributes -join [Environment]::NewLine),
                     $ConfigString
                 )
             }
 
             # Retrieve a pending Certificate Request
-            If ($RequestId) {
+            if ($RequestId) {
                 $Status = $CertRequest.RetrievePending($RequestId, $ConfigString)
             }
 
@@ -215,32 +230,32 @@ Function Get-IssuedCertificate {
             $StatusMessage = (New-Object System.ComponentModel.Win32Exception($CertRequest.GetLastStatus())).Message
 
             # Process the Submission Result and return it
-            Switch ($Status) {
+            switch ($Status) {
 
                 $DispositionType.CR_DISP_INCOMPLETE {
 
                     [PSCustomObject]@{
-                        RequestId = $CertRequest.GetRequestId()
-                        Disposition = $Status
-                        Result = "Request is incomplete"
-                        StatusCode = $StatusCode
-                        StatusCodeInt = $StatusCodeInt
-                        StatusMessage = $StatusMessage
-                        Certificate = $null
+                        RequestId      = $CertRequest.GetRequestId()
+                        Disposition    = $Status
+                        Result         = "Request is incomplete"
+                        StatusCode     = $StatusCode
+                        StatusCodeInt  = $StatusCodeInt
+                        StatusMessage  = $StatusMessage
+                        Certificate    = $null
                         RawCertificate = $null
                     }
                 }
-           
+
                 $DispositionType.CR_DISP_ERROR {
 
                     [PSCustomObject]@{
-                        RequestId = $CertRequest.GetRequestId()
-                        Disposition = $Status
-                        Result = "There was an error during submission"
-                        StatusCode = $StatusCode
-                        StatusCodeInt = $StatusCodeInt
-                        StatusMessage = $StatusMessage
-                        Certificate = $null
+                        RequestId      = $CertRequest.GetRequestId()
+                        Disposition    = $Status
+                        Result         = "There was an error during submission"
+                        StatusCode     = $StatusCode
+                        StatusCodeInt  = $StatusCodeInt
+                        StatusMessage  = $StatusMessage
+                        Certificate    = $null
                         RawCertificate = $null
                     }
                 }
@@ -248,31 +263,32 @@ Function Get-IssuedCertificate {
                 $DispositionType.CR_DISP_DENIED {
 
                     [PSCustomObject]@{
-                        RequestId = $CertRequest.GetRequestId()
-                        Disposition = $Status
-                        Result = "Request was denied"
-                        StatusCode = $StatusCode
-                        StatusCodeInt = $StatusCodeInt
-                        StatusMessage = $StatusMessage
-                        Certificate = $null
+                        RequestId      = $CertRequest.GetRequestId()
+                        Disposition    = $Status
+                        Result         = "Request was denied"
+                        StatusCode     = $StatusCode
+                        StatusCodeInt  = $StatusCodeInt
+                        StatusMessage  = $StatusMessage
+                        Certificate    = $null
                         RawCertificate = $null
                     }
                 }
 
                 $DispositionType.CR_DISP_ISSUED {
-                
-                    $CertificateObject = [Security.Cryptography.X509Certificates.X509Certificate2]::new([Convert]::FromBase64String(
-                        $CertRequest.GetCertificate($RequestFlags.CR_OUT_BASE64)
-                    ))
+
+                    $CertificateObject = [Security.Cryptography.X509Certificates.X509Certificate2]::new(
+                        [Convert]::FromBase64String(
+                            $CertRequest.GetCertificate($RequestFlags.CR_OUT_BASE64)
+                        ))
 
                     [PSCustomObject]@{
-                        RequestId = $CertRequest.GetRequestId()
-                        Disposition = $Status
-                        Result = "Certificate was issued"
-                        StatusCode = $StatusCode
-                        StatusCodeInt = $StatusCodeInt
-                        StatusMessage = $StatusMessage
-                        Certificate = $CertificateObject
+                        RequestId      = $CertRequest.GetRequestId()
+                        Disposition    = $Status
+                        Result         = "Certificate was issued"
+                        StatusCode     = $StatusCode
+                        StatusCodeInt  = $StatusCodeInt
+                        StatusMessage  = $StatusMessage
+                        Certificate    = $CertificateObject
                         RawCertificate = $CertRequest.GetCertificate($RequestFlags.CR_OUT_BASE64HEADER)
                     }
                 }
@@ -280,27 +296,27 @@ Function Get-IssuedCertificate {
                 $DispositionType.CR_DISP_ISSUED_OUT_OF_BAND {
 
                     [PSCustomObject]@{
-                        RequestId = $CertRequest.GetRequestId()
-                        Disposition = $Status
-                        Result = "Certificate was issued out of band"
-                        StatusCode = $StatusCode
-                        StatusCodeInt = $StatusCodeInt
-                        StatusMessage = $StatusMessage
-                        Certificate = $null
+                        RequestId      = $CertRequest.GetRequestId()
+                        Disposition    = $Status
+                        Result         = "Certificate was issued out of band"
+                        StatusCode     = $StatusCode
+                        StatusCodeInt  = $StatusCodeInt
+                        StatusMessage  = $StatusMessage
+                        Certificate    = $null
                         RawCertificate = $null
                     }
                 }
 
                 $DispositionType.CR_DISP_UNDER_SUBMISSION {
-                
+
                     [PSCustomObject]@{
-                        RequestId = $CertRequest.GetRequestId()
-                        Disposition = $Status
-                        Result = "Request was taken under submission"
-                        StatusCode = $StatusCode
-                        StatusCodeInt = $StatusCodeInt
-                        StatusMessage = $StatusMessage
-                        Certificate = $null
+                        RequestId      = $CertRequest.GetRequestId()
+                        Disposition    = $Status
+                        Result         = "Request was taken under submission"
+                        StatusCode     = $StatusCode
+                        StatusCodeInt  = $StatusCodeInt
+                        StatusMessage  = $StatusMessage
+                        Certificate    = $null
                         RawCertificate = $null
                     }
                 }
@@ -308,30 +324,30 @@ Function Get-IssuedCertificate {
                 $DispositionType.CR_DISP_REVOKED {
 
                     [PSCustomObject]@{
-                        RequestId = $CertRequest.GetRequestId()
-                        Disposition = $Status
-                        Result = "Certificate has been revoked"
-                        StatusCode = $StatusCode
-                        StatusCodeInt = $StatusCodeInt
-                        StatusMessage = $StatusMessage
-                        Certificate = $null
+                        RequestId      = $CertRequest.GetRequestId()
+                        Disposition    = $Status
+                        Result         = "Certificate has been revoked"
+                        StatusCode     = $StatusCode
+                        StatusCodeInt  = $StatusCodeInt
+                        StatusMessage  = $StatusMessage
+                        Certificate    = $null
                         RawCertificate = $null
                     }
                 }
 
                 # This should never happen, but just to be on the safe side
-                default{
-                    Write-Error -Message "Retrieved unsupported Disposition Code $Status from the Certification Authority."
+                default {
+                    Write-Error -Message ("Retrieved unsupported Disposition Code $Status " +
+                        "from the Certification Authority.")
                 }
 
             }
-        }
-        finally {
+        } finally {
             $CertRequest | Unregister-ComObject
         }
 
     }
-    
+
     end {}
-    
+
 }

@@ -1,7 +1,15 @@
-function New-KeyUsageExtension {
-
+﻿function New-KeyUsageExtension {
+    <#
+    .SYNOPSIS
+    Returns the BASE64-encoded Key Usage Extension.
+    #>
+    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '',
+        Justification = 'Builds an object in memory only, changes no state.')]
+    [CmdletBinding()]
+    [OutputType([System.String])]
     param(
-        [Parameter(Mandatory=$True)]
+        # One or more Key Usages.
+        [Parameter(Mandatory = $True)]
         [ValidateSet(
             "CrlSign",
             "DataEncipherment",
@@ -13,7 +21,7 @@ function New-KeyUsageExtension {
             "KeyEncipherment",
             "None",
             "NonRepudiation"
-            )]
+        )]
         [String[]]
         $KeyUsage
     )
@@ -26,8 +34,7 @@ function New-KeyUsageExtension {
         $KeyUsageExtension.InitializeEncode([Int]$KeyUsageFlags)
 
         return $KeyUsageExtension.RawData($EncodingType.XCN_CRYPT_STRING_BASE64)
-    }
-    finally {
+    } finally {
         $KeyUsageExtension | Unregister-ComObject
     }
 }

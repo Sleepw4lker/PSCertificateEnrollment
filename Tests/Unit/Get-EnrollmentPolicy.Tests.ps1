@@ -1,4 +1,4 @@
-BeforeAll {
+﻿BeforeAll {
     Import-Module "$PSScriptRoot\..\..\PSCertificateEnrollment.psd1" -Force
 
     $Script:UserRoot = 'HKCU:\Software\Microsoft\Cryptography\PolicyServers'
@@ -40,6 +40,7 @@ Describe 'Get-EnrollmentPolicy' {
     }
 
     It 'rejects an identifier that is not a SHA-1 hash' {
-        { Get-EnrollmentPolicy -Identifier 'not-a-hash' } | Should -Throw -ErrorId 'ParameterArgumentValidationError,Get-EnrollmentPolicy'
+        { Get-EnrollmentPolicy -Identifier 'not-a-hash' } |
+            Should -Throw -ErrorId 'ParameterArgumentValidationError,Get-EnrollmentPolicy'
     }
 }

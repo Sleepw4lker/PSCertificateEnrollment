@@ -1,4 +1,4 @@
-BeforeAll {
+﻿BeforeAll {
     Import-Module "$PSScriptRoot\..\..\PSCertificateEnrollment.psd1" -Force
 }
 
@@ -10,7 +10,8 @@ Describe 'Convert-StringToCertificateSerialNumber' {
 
     It 'converts an even-length hex serial number to Base64' {
         InModuleScope PSCertificateEnrollment {
-            Convert-StringToCertificateSerialNumber -SerialNumber '0102AB' | Should -Be ([Convert]::ToBase64String([byte[]](0x01, 0x02, 0xAB)))
+            Convert-StringToCertificateSerialNumber -SerialNumber '0102AB' |
+                Should -Be ([Convert]::ToBase64String([byte[]](0x01, 0x02, 0xAB)))
         }
     }
 
@@ -36,7 +37,8 @@ Describe 'Convert-StringToCertificateSerialNumber' {
 
     It 'accepts 100 hex characters' {
         InModuleScope PSCertificateEnrollment {
-            [Convert]::FromBase64String((Convert-StringToCertificateSerialNumber -SerialNumber ('A' * 100))).Length | Should -Be 50
+            [Convert]::FromBase64String((Convert-StringToCertificateSerialNumber -SerialNumber ('A' * 100))).Length |
+                Should -Be 50
         }
     }
 
@@ -46,8 +48,8 @@ Describe 'Convert-StringToCertificateSerialNumber' {
         @{ Case = 'an empty string'; SerialNumber = '' }
     ) {
         InModuleScope PSCertificateEnrollment -Parameters @{ SerialNumber = $SerialNumber } {
-            param($SerialNumber)
-            { Convert-StringToCertificateSerialNumber -SerialNumber $SerialNumber } | Should -Throw -ErrorId 'ParameterArgumentValidationError,Convert-StringToCertificateSerialNumber'
+            { Convert-StringToCertificateSerialNumber -SerialNumber $SerialNumber } |
+                Should -Throw -ErrorId 'ParameterArgumentValidationError,Convert-StringToCertificateSerialNumber'
         }
     }
 
@@ -56,7 +58,7 @@ Describe 'Convert-StringToCertificateSerialNumber' {
         InModuleScope PSCertificateEnrollment {
             (Get-Command Convert-StringToCertificateSerialNumber).Parameters['SerialNumber'].Attributes |
                 Where-Object { $_ -is [System.Management.Automation.ParameterAttribute] } |
-                    ForEach-Object Mandatory | Should -BeTrue
+                ForEach-Object Mandatory | Should -BeTrue
         }
     }
 }

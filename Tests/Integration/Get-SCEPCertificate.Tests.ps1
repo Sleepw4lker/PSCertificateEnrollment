@@ -1,4 +1,4 @@
-# Tier 3: exercises the real CertEnroll SCEP objects against a fake SCEP server. GetCACert returns a
+﻿# Tier 3: exercises the real CertEnroll SCEP objects against a fake SCEP server. GetCACert returns a
 # throwaway CA and RA (ephemeral keys, never persisted), and the PKIOperation POST is captured, then
 # decrypted with the RA key, so the inner PKCS#10 can be inspected. No network, no elevation.
 #
@@ -12,17 +12,23 @@ BeforeAll {
     $CaKey = [System.Security.Cryptography.RSA]::Create(2048)
     $CaRequest = [System.Security.Cryptography.X509Certificates.CertificateRequest]::new(
         'CN=PesterIntegrationTest SCEP CA', $CaKey, 'SHA256', [System.Security.Cryptography.RSASignaturePadding]::Pkcs1)
-    $CaRequest.CertificateExtensions.Add([System.Security.Cryptography.X509Certificates.X509BasicConstraintsExtension]::new($true, $false, 0, $true))
-    $CaRequest.CertificateExtensions.Add([System.Security.Cryptography.X509Certificates.X509KeyUsageExtension]::new('KeyCertSign, DigitalSignature', $true))
-    $Script:CaCert = $CaRequest.CreateSelfSigned([DateTimeOffset]::UtcNow.AddDays(-1), [DateTimeOffset]::UtcNow.AddDays(1))
+    $CaRequest.CertificateExtensions.Add(
+        [System.Security.Cryptography.X509Certificates.X509BasicConstraintsExtension]::new($true, $false, 0, $true))
+    $CaRequest.CertificateExtensions.Add([System.Security.Cryptography.X509Certificates.X509KeyUsageExtension]::new(
+            'KeyCertSign, DigitalSignature', $true))
+    $Script:CaCert = $CaRequest.CreateSelfSigned(
+        [DateTimeOffset]::UtcNow.AddDays(-1), [DateTimeOffset]::UtcNow.AddDays(1))
 
     # NDES returns an RA certificate next to the CA, and CertEnroll encrypts the PKCS#10 to it
     $RaKey = [System.Security.Cryptography.RSA]::Create(2048)
     $RaRequest = [System.Security.Cryptography.X509Certificates.CertificateRequest]::new(
         'CN=PesterIntegrationTest SCEP RA', $RaKey, 'SHA256', [System.Security.Cryptography.RSASignaturePadding]::Pkcs1)
-    $RaRequest.CertificateExtensions.Add([System.Security.Cryptography.X509Certificates.X509KeyUsageExtension]::new('DigitalSignature, KeyEncipherment', $true))
-    $RaPublic = $RaRequest.Create($Script:CaCert, [DateTimeOffset]::UtcNow.AddHours(-1), [DateTimeOffset]::UtcNow.AddHours(23), [byte[]](1, 2, 3, 4))
-    $Script:RaCert = [System.Security.Cryptography.X509Certificates.RSACertificateExtensions]::CopyWithPrivateKey($RaPublic, $RaKey)
+    $RaRequest.CertificateExtensions.Add([System.Security.Cryptography.X509Certificates.X509KeyUsageExtension]::new(
+            'DigitalSignature, KeyEncipherment', $true))
+    $RaPublic = $RaRequest.Create($Script:CaCert,
+        [DateTimeOffset]::UtcNow.AddHours(-1), [DateTimeOffset]::UtcNow.AddHours(23), [byte[]](1, 2, 3, 4))
+    $Script:RaCert = [System.Security.Cryptography.X509Certificates.RSACertificateExtensions]::CopyWithPrivateKey(
+        $RaPublic, $RaKey)
 
     $Chain = [System.Security.Cryptography.X509Certificates.X509Certificate2Collection]::new()
     [void]$Chain.Add([System.Security.Cryptography.X509Certificates.X509Certificate2]::new($Script:RaCert.RawData))
@@ -41,7 +47,13 @@ BeforeAll {
     }
 
     # Runs Get-SCEPCertificate and returns the extensions of the PKCS#10 it sent, keyed by OID, as hex
-    function Get-RequestedExtensions {
+    function Get-RequestedExtension {
+        <#
+        .SYNOPSIS
+        Runs Get-SCEPCertificate against the fake server and returns the extensions of the request it sent, by OID.
+        #>
+        [CmdletBinding()]
+        [OutputType([System.Collections.Hashtable])]
         param([hashtable]$Parameters)
 
         $Script:RequestMessage = $null
@@ -71,14 +83,16 @@ BeforeAll {
 
         $Extensions = @{}
         foreach ($Extension in $Pkcs10.X509Extensions) {
-            $Extensions[$Extension.ObjectId.Value] = [BitConverter]::ToString([Convert]::FromBase64String($Extension.RawData(1))) -replace '-'
+            $Extensions[$Extension.ObjectId.Value] = [BitConverter]::ToString(
+                [Convert]::FromBase64String($Extension.RawData(1))) -replace '-'
         }
         $Extensions
     }
 }
 
 AfterAll {
-    Remove-StoreDelta -Snapshot $Script:StoreSnapshot | Should -BeNullOrEmpty -Because 'tests must not add anything to CurrentUser\Root'
+    Remove-StoreDelta -Snapshot $Script:StoreSnapshot |
+        Should -BeNullOrEmpty -Because 'tests must not add anything to CurrentUser\Root'
 
     $Script:CaCert.Dispose()
     $Script:RaCert.Dispose()
@@ -91,7 +105,7 @@ Describe 'Get-SCEPCertificate' -Tag 'RequiresWindows' {
     Context 'without extension parameters' {
 
         It 'requests none of the optional extensions' {
-            $Extensions = Get-RequestedExtensions -Parameters @{}
+            $Extensions = Get-RequestedExtension -Parameters @{}
 
             # CertEnroll adds a Subject Key Identifier on its own, nothing else
             @($Extensions.Keys) | Should -Be @('2.5.29.14')
@@ -101,42 +115,95 @@ Describe 'Get-SCEPCertificate' -Tag 'RequiresWindows' {
     Context 'with extension parameters' {
 
         BeforeAll {
-            $Script:Extensions = Get-RequestedExtensions -Parameters @{
+            $Script:Extensions = Get-RequestedExtension -Parameters @{
                 CertificateTemplate = '1.3.6.1.4.1.311.21.8.1.2'
                 KeyUsage            = 'NonRepudiation'
                 Eku                 = 'ClientAuthentication', 'ServerAuthentication'
                 AppPolicy           = 'ClientAuthentication'
+                IssuancePolicy      = '2.5.29.32.0'
                 Smime               = 'aes256', 'sha256'
                 Sid                 = 'S-1-5-21-1-2-3-500'
             }
         }
 
         It 'requests the <Name> extension exactly as its builder encodes it' -ForEach @(
-            @{ Name = 'Certificate Template'; Oid = '1.3.6.1.4.1.311.21.7';  Builder = "New-TemplateExtension -ObjectIdentifier '1.3.6.1.4.1.311.21.8.1.2'" }
-            @{ Name = 'Key Usage';            Oid = '2.5.29.15';             Builder = 'New-KeyUsageExtension -KeyUsage NonRepudiation' }
-            @{ Name = 'Enhanced Key Usage';   Oid = '2.5.29.37';             Builder = 'New-ExtendedKeyUsageExtension -Eku ClientAuthentication, ServerAuthentication' }
-            @{ Name = 'Application Policies'; Oid = '1.3.6.1.4.1.311.21.10'; Builder = 'New-ApplicationPoliciesExtension -ApplicationPolicies ClientAuthentication' }
-            @{ Name = 'S/MIME Capabilities';  Oid = '1.2.840.113549.1.9.15'; Builder = 'New-SmimeCapabilitiesExtension -Smime aes256, sha256' }
-            @{ Name = 'SID';                  Oid = '1.3.6.1.4.1.311.25.2';  Builder = "New-SidExtension -Sid 'S-1-5-21-1-2-3-500'" }
+            @{
+                Name    = 'Certificate Template'
+                Oid     = '1.3.6.1.4.1.311.21.7'
+                Builder = "New-TemplateExtension -ObjectIdentifier '1.3.6.1.4.1.311.21.8.1.2'"
+            }
+            @{ Name = 'Key Usage'; Oid = '2.5.29.15'; Builder = 'New-KeyUsageExtension -KeyUsage NonRepudiation' }
+            @{
+                Name    = 'Enhanced Key Usage'
+                Oid     = '2.5.29.37'
+                Builder = 'New-ExtendedKeyUsageExtension -Eku ClientAuthentication, ServerAuthentication'
+            }
+            @{
+                Name    = 'Application Policies'
+                Oid     = '1.3.6.1.4.1.311.21.10'
+                Builder = 'New-ApplicationPoliciesExtension -ApplicationPolicies ClientAuthentication'
+            }
+            @{
+                Name    = 'Certificate Policies'
+                Oid     = '2.5.29.32'
+                Builder = "New-IssuancePoliciesExtension -IssuancePolicies '2.5.29.32.0'"
+            }
+            @{
+                Name    = 'S/MIME Capabilities'
+                Oid     = '1.2.840.113549.1.9.15'
+                Builder = 'New-SmimeCapabilitiesExtension -Smime aes256, sha256'
+            }
+            @{ Name = 'SID'; Oid = '1.3.6.1.4.1.311.25.2'; Builder = "New-SidExtension -Sid 'S-1-5-21-1-2-3-500'" }
         ) {
             $Expected = InModuleScope PSCertificateEnrollment -Parameters @{ Builder = $Builder } {
                 & ([ScriptBlock]::Create($Builder))
             }
 
             $Script:Extensions.Keys | Should -Contain $Oid
-            $Script:Extensions[$Oid] | Should -Be ([BitConverter]::ToString([Convert]::FromBase64String($Expected)) -replace '-')
+            $Script:Extensions[$Oid] |
+                Should -Be ([BitConverter]::ToString([Convert]::FromBase64String($Expected)) -replace '-')
+        }
+    }
+
+    # Returns before any key is created, so nothing is left in a store or a key container
+    Context 'when the SCEP server cannot be reached' {
+
+        It 'reports the failed <Operation> once, and nothing else' -ForEach @(
+            @{ Operation = 'GetCACaps'; Parameters = @{} }
+            @{ Operation = 'GetCACert'; Parameters = @{ CaCapabilites = 'POSTPKIOperation', 'SHA-256', 'AES' } }
+        ) {
+            $Script:Operation = $Operation
+            Mock -ModuleName PSCertificateEnrollment Invoke-WebRequest -ParameterFilter {
+                $Uri -like "*operation=$Script:Operation"
+            } {
+                throw 'Unable to connect to the remote server'
+            }
+
+            $Parameters += @{ ComputerName = 'scep.invalid'; Subject = 'CN=PesterIntegrationTest-Unreachable' }
+            $Result = Get-SCEPCertificate @Parameters -ErrorAction SilentlyContinue -ErrorVariable Errors
+
+            # -ErrorVariable also collects the records of the mock's throw on its way up; count only the command's own
+            $Own = @($Errors | Where-Object {
+                    $_ -is [System.Management.Automation.ErrorRecord] -and
+                    $_.FullyQualifiedErrorId -like '*,Get-SCEPCertificate'
+                })
+            $Result | Should -BeNullOrEmpty
+            $Own.Count | Should -Be 1
+            "$($Own[0])" | Should -BeLike '*Unable to connect*'
         }
     }
 
     Context 'renewal with a SigningCert' {
 
         It 'does not accept extension parameters, as a renewal inherits them' {
-            $RenewalSet = (Get-Command Get-SCEPCertificate).ParameterSets | Where-Object { $_.Parameters.Name -contains 'SigningCert' }
+            $RenewalSet = (Get-Command Get-SCEPCertificate).ParameterSets |
+                Where-Object { $_.Parameters.Name -contains 'SigningCert' }
 
             $RenewalSet.Parameters.Name | Should -Not -Contain 'CertificateTemplate'
             $RenewalSet.Parameters.Name | Should -Not -Contain 'KeyUsage'
             $RenewalSet.Parameters.Name | Should -Not -Contain 'Eku'
             $RenewalSet.Parameters.Name | Should -Not -Contain 'AppPolicy'
+            $RenewalSet.Parameters.Name | Should -Not -Contain 'IssuancePolicy'
             $RenewalSet.Parameters.Name | Should -Not -Contain 'Smime'
             $RenewalSet.Parameters.Name | Should -Not -Contain 'Sid'
         }

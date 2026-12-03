@@ -1,9 +1,23 @@
-BeforeAll {
+﻿BeforeAll {
     Import-Module "$PSScriptRoot\..\..\PSCertificateEnrollment.psd1" -Force
 
     # Stand-in for the Schedule.Service COM object: records which task was run how. No task is
     # ever started.
     function New-FakeTaskScheduler {
+        <#
+        .SYNOPSIS
+        Builds a stand-in for the Schedule.Service COM object that records the task it runs.
+        #>
+        [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '',
+            Justification = 'Builds an in-memory stand-in for a COM object; nothing outside the process changes.')]
+        [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSReviewUnusedParameter', 'Params',
+            Justification = 'Mirrors IRegisteredTask.RunEx: the module passes all four arguments by position.')]
+        [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSReviewUnusedParameter', 'SessionId',
+            Justification = 'Mirrors IRegisteredTask.RunEx: the module passes all four arguments by position.')]
+        [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSReviewUnusedParameter', 'User',
+            Justification = 'Mirrors IRegisteredTask.RunEx: the module passes all four arguments by position.')]
+        [CmdletBinding()]
+        [OutputType([System.Management.Automation.PSCustomObject])]
         param([string] $GetTaskError)
 
         $Task = [PSCustomObject]@{ RunFlags = $null }
@@ -32,8 +46,17 @@ BeforeAll {
 
     # A client-side stand-in for the task as Get-ScheduledTask returns it (State: 3 = Ready, 4 = Running)
     function New-ScheduledTaskState {
+        <#
+        .SYNOPSIS
+        Builds a client-side scheduled task CIM instance in the given state.
+        #>
+        [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '',
+            Justification = 'Builds a client-side CIM instance (-ClientOnly); nothing outside the process changes.')]
+        [CmdletBinding()]
+        [OutputType([Microsoft.Management.Infrastructure.CimInstance])]
         param([uint32] $State)
-        New-CimInstance -ClassName MSFT_ScheduledTask -Namespace Root/Microsoft/Windows/TaskScheduler -ClientOnly -Property @{ State = $State }
+        New-CimInstance -ClassName MSFT_ScheduledTask -Namespace Root/Microsoft/Windows/TaskScheduler -ClientOnly `
+            -Property @{ State = $State }
     }
 }
 
@@ -45,7 +68,8 @@ Describe 'Invoke-AutoEnrollmentTask' {
 
     BeforeEach {
         $Script:Scheduler = New-FakeTaskScheduler
-        Mock New-Object -ModuleName PSCertificateEnrollment -ParameterFilter { $ComObject -eq 'Schedule.Service' } { $Script:Scheduler }
+        Mock New-Object -ModuleName PSCertificateEnrollment `
+            -ParameterFilter { $ComObject -eq 'Schedule.Service' } { $Script:Scheduler }
         # The fakes are no COM objects, so they cannot go through the real release
         Mock Unregister-ComObject -ModuleName PSCertificateEnrollment -RemoveParameterType ComObject {}
         Mock Start-Sleep -ModuleName PSCertificateEnrollment {}
@@ -72,7 +96,8 @@ Describe 'Invoke-AutoEnrollmentTask' {
         Mock Test-IsElevated -ModuleName PSCertificateEnrollment { $false }
 
         { Invoke-AutoEnrollmentTask -MachineContext -ErrorAction Stop } | Should -Throw '*Elevation*'
-        Should -Invoke New-Object -ModuleName PSCertificateEnrollment -Times 0 -Exactly -ParameterFilter { $ComObject -eq 'Schedule.Service' }
+        Should -Invoke New-Object -ModuleName PSCertificateEnrollment -Times 0 -Exactly `
+            -ParameterFilter { $ComObject -eq 'Schedule.Service' }
     }
 
     It 'waits for the task to finish with -Wait' {

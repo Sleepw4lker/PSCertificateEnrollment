@@ -1,8 +1,14 @@
-function Get-CertificateByThumbprint {
-
+﻿function Get-CertificateByThumbprint {
+    <#
+    .SYNOPSIS
+    Gets a Certificate by its Thumbprint from the personal Store of the current User or, failing that, of the Machine.
+    Throws if neither has it.
+    #>
     [CmdletBinding()]
+    [OutputType([System.Security.Cryptography.X509Certificates.X509Certificate2])]
     param(
-        [Parameter(Mandatory=$True)]
+        # The SHA-1 Thumbprint of the Certificate.
+        [Parameter(Mandatory = $True)]
         [ValidatePattern("^[0-9a-fA-F]{40}$")]
         [String]
         $Thumbprint
@@ -15,6 +21,6 @@ function Get-CertificateByThumbprint {
             return $Certificate
         }
     }
-    
+
     throw "Certificate $Thumbprint not found!"
 }

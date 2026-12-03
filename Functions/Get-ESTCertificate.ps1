@@ -1,38 +1,75 @@
-Function Get-ESTCertificate {
+﻿function Get-ESTCertificate {
+    <#
+    .SYNOPSIS
+    Requests a Certificate from an Enrollment over Secure Transport (EST, RFC 7030) Server.
 
+    .DESCRIPTION
+    Submits a Certificate Request to the "simpleenroll" Operation of an EST Server, or with -RenewalCertificate, to its
+    "simplereenroll" Operation, and returns the issued Certificate.
+
+    .OUTPUTS
+    System.Security.Cryptography.X509Certificates.X509Certificate2. The issued Certificate. When the Server answers
+    with a Status Code other than 200, its Web Response is returned instead.
+
+    .EXAMPLE
+    $Certificate = New-CertificateRequest -Subject "CN=Test" |
+        Get-ESTCertificate -ComputerName "testrfc7030.com" -Port 8443 -Credential (Get-Credential)
+    $Certificate | Install-IssuedCertificate
+
+    Requests a Certificate with HTTP Basic Authentication and installs it.
+
+    .EXAMPLE
+    $RenewalCertificate = Get-ChildItem -Path Cert:\CurrentUser\My\85CF977C7E32CE808E9D92C61FDB9A43437DC4A2
+    New-CertificateRequest -Subject "CN=Test" |
+        Get-ESTCertificate -ComputerName "est01.mydomain.local" -RenewalCertificate $RenewalCertificate
+
+    Renews a Certificate, authenticating with the Certificate that is being renewed.
+    #>
     [cmdletbinding()]
+    [OutputType([System.Security.Cryptography.X509Certificates.X509Certificate2])]
+    [OutputType([Microsoft.PowerShell.Commands.WebResponseObject])]
     param(
-        [Parameter(Mandatory=$True, ValuefromPipeline=$True)]
+        # The BASE64 encoded Certificate Request to be submitted to the EST Server.
+        [Parameter(Mandatory = $True, ValuefromPipeline = $True)]
         [ValidateNotNullOrEmpty()]
         [String]
         $CertificateRequest,
 
-        [Parameter(Mandatory=$True)]
+        # The Host name of the EST Server.
+        [Parameter(Mandatory = $True)]
         [String]
         $ComputerName,
 
-        [Parameter(Mandatory=$False)]
-        [ValidateRange(1,65535)]
+        # The TCP Port of the EST Server. Defaults to 443.
+        [Parameter(Mandatory = $False)]
+        [ValidateRange(1, 65535)]
         [Int]
         $Port = 443,
 
-        [Parameter(Mandatory=$False)]
+        # The Path of the EST Endpoint on the Server. Defaults to ".well-known/est".
+        [Parameter(Mandatory = $False)]
         [ValidateNotNullOrEmpty()]
         [String]
         $Suffix = ".well-known/est",
 
-        [Parameter(Mandatory=$False)]
+        # Credential for HTTP Basic Authentication. Not used together with -RenewalCertificate.
+        [Parameter(Mandatory = $False)]
         [System.Management.Automation.PSCredential]
         $Credential,
 
-        [Parameter(Mandatory=$False)]
-        [ValidateScript({($_.HasPrivateKey) -and ($null -ne $_.PSParentPath)})]
+        # The Certificate to renew. Authenticates the Request with this Certificate (TLS Client Authentication) and
+        # uses the "simplereenroll" Operation.
+        [Parameter(Mandatory = $False)]
+        [ValidateScript({
+                # Read from a certificate store: one built in memory has no PSParentPath at all
+                ($_.HasPrivateKey) -and ($_.PSObject.Properties['PSParentPath']) -and ($null -ne $_.PSParentPath)
+            })]
         [Security.Cryptography.X509Certificates.X509Certificate2]
         $RenewalCertificate
     )
 
     begin {
-        
+
         # This hides the Status Indicators of the Invoke-WebRequest Calls later on
         $ProgressPreference = "SilentlyContinue"
     }
@@ -41,12 +78,14 @@ Function Get-ESTCertificate {
 
         <#
         RFC 7030 4.2.1
-        When HTTPS POSTing to /simpleenroll, the client MUST include a Simple PKI Request as specified in CMC [RFC5272], Section 3.1 (i.e., a PKCS#10 Certification Request [RFC2986]).
-        The HTTP content-type of "application/pkcs10" is used here. The format of the message is as specified in [RFC5967] with a Content-Transfer-Encoding of "base64" [RFC2045].
+        When HTTPS POSTing to /simpleenroll, the client MUST include a Simple PKI Request as specified in CMC [RFC5272],
+        Section 3.1 (i.e., a PKCS#10 Certification Request [RFC2986]).
+        The HTTP content-type of "application/pkcs10" is used here. The format of the message is as specified in
+        [RFC5967] with a Content-Transfer-Encoding of "base64" [RFC2045].
         #>
 
         $Headers = @{
-            "Content-Type" = "application/pkcs10"
+            "Content-Type"              = "application/pkcs10"
             "Content-Transfer-Encoding" = "base64"
         }
 
@@ -54,7 +93,8 @@ Function Get-ESTCertificate {
 
             <#
             RFC 7030 3.2.3
-            A client MAY set the username to the empty string ("") if it is presenting a password that is not associated with a username.
+            A client MAY set the username to the empty string ("") if it is presenting a password that is not associated
+            with a username.
             #>
 
             $Username = $Credential.UserName
@@ -63,12 +103,12 @@ Function Get-ESTCertificate {
             $PasswordBstr = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($Credential.Password)
             try {
                 $Password = [Runtime.InteropServices.Marshal]::PtrToStringBSTR($PasswordBstr)
-            }
-            finally {
+            } finally {
                 [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($PasswordBstr)
             }
 
-            $EncodedCredentials = [System.Convert]::ToBase64String([System.Text.Encoding]::ASCII.GetBytes("$($Username):$($Password)"))
+            $EncodedCredentials = [System.Convert]::ToBase64String(
+                [System.Text.Encoding]::ASCII.GetBytes("$($Username):$($Password)"))
 
             $Headers.Add("Authorization", "Basic $EncodedCredentials")
 
@@ -76,9 +116,9 @@ Function Get-ESTCertificate {
 
         $Arguments = @{
             UseBasicParsing = $True
-            Method = "POST"
-            Headers = $Headers
-            Body = (ConvertFrom-PemToBase64 -String $CertificateRequest)
+            Method          = "POST"
+            Headers         = $Headers
+            Body            = (ConvertFrom-PemToBase64 -String $CertificateRequest)
         }
 
         <#
@@ -103,8 +143,7 @@ Function Get-ESTCertificate {
         if ($RenewalCertificate) {
             $Arguments.Add("Uri", "https://${ComputerName}:${Port}/${Suffix}/simplereenroll")
             $Arguments.Add("Certificate", $RenewalCertificate)
-        }
-        else {
+        } else {
             $Arguments.Add("Uri", "https://${ComputerName}:${Port}/${Suffix}/simpleenroll")
         }
 
@@ -112,7 +151,8 @@ Function Get-ESTCertificate {
 
         <#
         RFC 7030 4.2.3
-        If the enrollment is successful, the server response MUST contain an HTTP 200 response code with a content-type of "application/pkcs7-mime".
+        If the enrollment is successful, the server response MUST contain an HTTP 200 response code with a content-type
+        of "application/pkcs7-mime".
         #>
 
         # Error 401: Unauthorized The server was unable to authorize the request. - e.g. when credentials are wrong
@@ -123,8 +163,9 @@ Function Get-ESTCertificate {
         }
 
         <#
-        A successful response MUST be a certs-only CMC Simple PKI Response, as defined in [RFC5272], containing only the certificate that was
-        issued. The HTTP content-type of "application/pkcs7-mime" with an smime-type parameter "certs-only" is used, as specified in [RFC5273].
+        A successful response MUST be a certs-only CMC Simple PKI Response, as defined in [RFC5272], containing only the
+        certificate that was issued. The HTTP content-type of "application/pkcs7-mime" with an smime-type parameter
+        "certs-only" is used, as specified in [RFC5273].
         #>
 
         # Only the media type counts - servers differ in the parameters they add and how they space them
@@ -136,7 +177,8 @@ Function Get-ESTCertificate {
         }
 
         $SimplePkiResponse = New-Object -TypeName Security.Cryptography.Pkcs.SignedCms
-        $SimplePkiResponse.Decode([Convert]::Frombase64String([System.Text.Encoding]::ASCII.GetString($Response.Content).Replace("`n", [String]::Empty)))
+        $SimplePkiResponse.Decode([Convert]::Frombase64String(
+                [System.Text.Encoding]::ASCII.GetString($Response.Content).Replace("`n", [String]::Empty)))
         $SimplePkiResponse.Certificates
     }
 }

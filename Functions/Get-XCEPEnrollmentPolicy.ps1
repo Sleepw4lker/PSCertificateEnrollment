@@ -1,21 +1,30 @@
-<#
+﻿function Get-XCEPEnrollmentPolicy {
+    <#
     .SYNOPSIS
     Retrieves the raw XML data from an MS-XCEP Server Implementation
-#>
-Function Get-XCEPEnrollmentPolicy { 
 
+    .EXAMPLE
+    Get-XCEPEnrollmentPolicy -ComputerName "cep01.mydomain.local"
+
+    Retrieves the Enrollment Policy from a Certificate Enrollment Policy Web Service with Kerberos Authentication.
+    #>
     [cmdletbinding()]
+    [OutputType([System.String])]
     param(
-        [Parameter(Mandatory=$True)]
+        # The Host name of the MS-XCEP Server.
+        [Parameter(Mandatory = $True)]
         [String]
         $ComputerName,
 
-        [Parameter(Mandatory=$False)]
-        [ValidateRange(1,65535)]
+        # The TCP Port of the MS-XCEP Server. Defaults to 443.
+        [Parameter(Mandatory = $False)]
+        [ValidateRange(1, 65535)]
         [Int]
         $Port = 443,
 
-        [Parameter(Mandatory=$False)]
+        # The Path of the MS-XCEP Endpoint on the Server, without "/service.svc/CEP".
+        # Defaults to "ADPolicyProvider_CEP_Kerberos".
+        [Parameter(Mandatory = $False)]
         [ValidateNotNullOrEmpty()]
         [String]
         $Suffix = "ADPolicyProvider_CEP_Kerberos"
@@ -37,9 +46,11 @@ Function Get-XCEPEnrollmentPolicy {
         }
 
         $Body = "
-        <s:Envelope xmlns:a=`"http://www.w3.org/2005/08/addressing`" xmlns:s=`"http://www.w3.org/2003/05/soap-envelope`">
+        <s:Envelope xmlns:a=`"http://www.w3.org/2005/08/addressing`" " +
+        "xmlns:s=`"http://www.w3.org/2003/05/soap-envelope`">
         <s:Header>
-            <a:Action s:mustUnderstand=`"1`">http://schemas.microsoft.com/windows/pki/2009/01/enrollmentpolicy/IPolicy/GetPolicies</a:Action>
+            <a:Action s:mustUnderstand=`"1`">" +
+        "http://schemas.microsoft.com/windows/pki/2009/01/enrollmentpolicy/IPolicy/GetPolicies</a:Action>
             <a:MessageID>urn:uuid:$((New-Guid).Guid)</a:MessageID>
             <a:To s:mustUnderstand=`"1`">$Uri</a:To>
         </s:Header>
@@ -59,12 +70,12 @@ Function Get-XCEPEnrollmentPolicy {
         </s:Envelope>"
 
         $Arguments = @{
-            Uri = $Uri
-            UseBasicParsing = $True
-            Method = "POST"
-            Body = $Body
+            Uri                   = $Uri
+            UseBasicParsing       = $True
+            Method                = "POST"
+            Body                  = $Body
             UseDefaultCredentials = $True
-            Headers = $Headers
+            Headers               = $Headers
         }
 
         $Response = Invoke-WebRequest @Arguments

@@ -1,8 +1,13 @@
-function ConvertFrom-PemToBase64 {
-
+﻿function ConvertFrom-PemToBase64 {
+    <#
+    .SYNOPSIS
+    Removes the PEM Armor Lines and all Whitespace from a PEM String, leaving the BASE64 Content.
+    #>
     [CmdletBinding()]
+    [OutputType([System.String])]
     param (
-        [Parameter(Mandatory=$True)]
+        # The PEM String, for example a Certificate Request.
+        [Parameter(Mandatory = $True)]
         [ValidateNotNullOrEmpty()]
         [string]$String
     )

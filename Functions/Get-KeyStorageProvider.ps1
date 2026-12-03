@@ -1,13 +1,18 @@
-﻿<#
+﻿function Get-KeyStorageProvider {
+    <#
     .SYNOPSIS
     Enumerates all Cryptographic Service Providers (CSP) and Key Storage Providers (KSP) installed on the local machine.
 
     .OUTPUTS
     A list of the Cryptographic Service Providers (CSP) and Key Storage Providers (KSP) installed on the local machine.
-#>
-Function Get-KeyStorageProvider {
 
+    .EXAMPLE
+    Get-KeyStorageProvider | Select-Object -Property Name
+
+    Lists the Names of all CSPs and KSPs available on the machine.
+    #>
     [cmdletbinding()]
+    [OutputType([System.__ComObject])]
     param ()
 
     begin {
@@ -25,5 +30,5 @@ Function Get-KeyStorageProvider {
     end {
         [void]([System.Runtime.Interopservices.Marshal]::ReleaseComObject($KspList))
     }
-    
+
 }

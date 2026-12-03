@@ -1,4 +1,4 @@
-BeforeAll {
+﻿BeforeAll {
     Import-Module "$PSScriptRoot\..\..\PSCertificateEnrollment.psd1" -Force
 }
 
@@ -10,7 +10,8 @@ Describe 'New-SidExtension' {
 
     It 'wraps the SID string in an OtherName with OID 1.3.6.1.4.1.311.25.2.1' {
         InModuleScope PSCertificateEnrollment {
-            $Result = [BitConverter]::ToString([Convert]::FromBase64String((New-SidExtension -Sid 'S-1-5-21-1-2-3-500'))) -replace '-'
+            $Result = [BitConverter]::ToString(
+                [Convert]::FromBase64String((New-SidExtension -Sid 'S-1-5-21-1-2-3-500'))) -replace '-'
 
             # 30 24                              SEQUENCE
             #   A0 22                            [0] otherName

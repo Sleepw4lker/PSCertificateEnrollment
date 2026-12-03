@@ -1,4 +1,4 @@
-BeforeAll {
+﻿BeforeAll {
     Import-Module "$PSScriptRoot\..\..\PSCertificateEnrollment.psd1" -Force
 }
 
@@ -43,7 +43,8 @@ Describe 'Clear-EnrollmentPolicyCache' {
         }
 
         It 'is also available as Clear-XCEPEnrollmentPolicyCache' {
-            (Get-Command Clear-XCEPEnrollmentPolicyCache).ResolvedCommand.Name | Should -Be 'Clear-EnrollmentPolicyCache'
+            (Get-Command Clear-XCEPEnrollmentPolicyCache).ResolvedCommand.Name |
+                Should -Be 'Clear-EnrollmentPolicyCache'
         }
     }
 

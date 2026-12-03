@@ -57,7 +57,8 @@ The following Commands are available:
 - `Set-RemoteDesktopCertificate`
 - `Invoke-AutoEnrollmentTask`
 - `Get-ESTCertificate`
-- `Get-ESTCACertificates`
+- `Get-ESTCACertificate`
+- `Get-ACMECertID`
 
 ### New-CertificateRequest
 
@@ -120,13 +121,13 @@ $a,$b,$c
 #### Example: Creating a Certificate Signing Request (CSR) for a Domain Controller Certificate using a 3072 Bit RSA Key
 
 ```powershell
-New-CertificateRequest -MachineContext -LeyLength 3072 -Subject "CN=dc01.mydomain.local" -Dns "dc01.mydomain.local","mydomain.local", "MYDOMAIN" -Eku KDCAuthentication,ServerAuthentication,ClientAuthentication,SmartcardLogon
+New-CertificateRequest -MachineContext -KeyLength 3072 -Subject "CN=dc01.mydomain.local" -Dns "dc01.mydomain.local","mydomain.local", "MYDOMAIN" -Eku KDCAuthentication,ServerAuthentication,ClientAuthentication,SmartcardLogon
 ```
 
 #### Example: Creating a Certificate Signing Request (CSR) for a Web Server Certificate, using an ECDSA Key, containing multiple SANs of Type DnsName and IPAdress (and an empty Subject String)
 
 ```powershell
-New-CertificateRequest -Eku ServerAuth -Dns "web1.mydomain.local","web2.mydomain.local","web3.mydomain.local" -IP "192.0.2.1" -KeyAlgorithm ECDSA_P256 | Out-File -Path CertificateRequestFile.csr -Encoding ascii
+New-CertificateRequest -Eku ServerAuthentication -Dns "web1.mydomain.local","web2.mydomain.local","web3.mydomain.local" -IP "192.0.2.1" -KeyAlgorithm ECDSA_P256 | Out-File -FilePath CertificateRequestFile.csr -Encoding ascii
 ```
 
 #### Example: Creating a Certificate Signing Request (CSR) for an OCSP Responder, specifying the signing CA Certificate to be used via Authority Key Identifier (AKI) and a Hardware Security Module (HSM) Key Storage Provider (KSP)
@@ -186,7 +187,7 @@ Get-IssuedCertificate -ConfigString "ca01.mydomain.local\My Enterprise CA" -Requ
 
 ```powershell
 $csr = New-CertificateRequest -Subject "CN=Test"
-$response = $csr | Get-IssuedCertificate -ConfigString "ca01.mydomain.local\" -CertificateTemplate "UserTemplate"
+$response = $csr | Get-IssuedCertificate -ConfigString "ca01.mydomain.local\My Enterprise CA" -CertificateTemplate "UserTemplate"
 $response.Certificate | Install-IssuedCertificate
 ```
 
@@ -232,14 +233,16 @@ The `-PasswordLength` Parameter must be adjusted if you do not use the default 8
 Get-NDESOTP -ComputerName "ndes01.mydomain.local" -Credential $(Get-Credential)
 ```
 
-### Get-ESTCACertificates
+### Get-ESTCACertificate
+
+`Get-ESTCACertificates`, the name before 1.0.13, still works as an Alias but is deprecated.
 
 #### Example: Retrieving CA certificates from testrfc7030.com
 
 > Note that for this service, it is necessary to establish trust relationship to the Root CA as [described on their landing page](http://testrfc7030.com/). Use at your won risk.
 
 ```powershell
-Get-ESTCACertificates -ComputerName "testrfc7030.com" -Port 8443
+Get-ESTCACertificate -ComputerName "testrfc7030.com" -Port 8443
 ```
 
 ### Get-ESTCertificate
@@ -250,8 +253,18 @@ Get-ESTCACertificates -ComputerName "testrfc7030.com" -Port 8443
 
 ```powershell
 $csr = New-CertificateRequest -Subject "CN=Test"
-$cert = $csr | Get-ESTCertificate -ComputerName "testrfc7030.com" -Port 8443 -Username "estuser" -Password "estpwd"
+$cert = $csr | Get-ESTCertificate -ComputerName "testrfc7030.com" -Port 8443 -Credential (Get-Credential)
 $cert | Install-IssuedCertificate
+```
+
+### Get-ACMECertID
+
+`Get-ACMECertID` calculates the certID of a certificate as used by ACME Renewal Information (ARI, RFC 9773): the base64url encoded Authority Key Identifier keyIdentifier, a period, and the base64url encoded serial number. Append the certID to the `renewalInfo` URL of the ACME directory with `/` to query when the CA wants the certificate renewed. The calculation is done offline.
+
+#### Example: Calculate the certID of all certificates in the local machine store
+
+```powershell
+Get-ChildItem Cert:\LocalMachine\My | Get-ACMECertID
 ```
 
 ### Get-KeyStorageProvider

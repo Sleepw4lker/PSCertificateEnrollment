@@ -1,5 +1,18 @@
 ﻿# Changelog for the PSCertificateEnrollment PowerShell Module
 
+## 1.0.13 (Dec 03, 2026)
+
+- `New-CertificateRequest` and `Get-SCEPCertificate` now support an `-IssuancePolicy` argument that adds the Certificate Policies (Issuance Policies) extension to the request.
+- New `Get-ACMECertID` Commandlet calculates the ACME Renewal Information (ARI, RFC 9773) certID of a certificate from its Authority Key Identifier and serial number.
+- `Get-ESTCACertificates` has been renamed to `Get-ESTCACertificate`. The plural name is deprecated, but kept as an Alias for backwards compatibility.
+- `New-CertificateRequest`, `New-SignedCertificateRequest`, `New-EnrollmentPolicy`, `Remove-EnrollmentPolicy` and `Set-RemoteDesktopCertificate` now support `-WhatIf` and `-Confirm`. `-WhatIf` shows what the command would do and changes nothing. None of them asks for confirmation unless you pass `-Confirm` or lower `$ConfirmPreference`.
+- Help for all commands
+- The module now runs in strict mode (`Set-StrictMode -Version Latest`). Reading a property that does not exist, a variable that was never set or an array index out of range inside a module command is now an error. Scripts that relied on that lenient behaviour inside module commands may see errors that were hidden before.
+- `New-EnrollmentPolicy` no longer registers a policy server that answers without an enrollment policy (no content, or a SOAP fault); it writes an error and changes nothing.
+- `Get-PGWYCertificate` no longer returns a stray number in front of the server's response when no certificate was issued.
+- `New-CertificateRequest -ValidityPeriod Weeks` works (it called a method that doesn't exist).
+- `Undo-CertificateArchival` given a `Cert:` path (such as `Cert:\CurrentUser\My`) now opens that certificate store itself, and closes it again, instead of using the store object of the `Cert:` drive. A path that does not name a store under `Cert:\CurrentUser` or `Cert:\LocalMachine` is rejected with an error that says so.
+
 ## 1.0.12 (Oct 07, 2026)
 
 - Add Support for ML-DSA key algorithms to `New-CertificateRequest`.

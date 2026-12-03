@@ -1,7 +1,19 @@
+﻿[Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidUsingComputerNameHardcoded', 'Get-NDESOTP',
+    Justification = 'Invoke-WebRequest is mocked: the -ComputerName values are test data and no host is contacted.')]
+param()
+
 BeforeAll {
     Import-Module "$PSScriptRoot\..\..\PSCertificateEnrollment.psd1" -Force
 
     function New-MockNdesResponse {
+        <#
+        .SYNOPSIS
+        Builds a fake NDES web response.
+        #>
+        [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '',
+            Justification = 'Builds an in-memory response object for a mock; nothing outside the process changes.')]
+        [CmdletBinding()]
+        [OutputType([System.Management.Automation.PSCustomObject])]
         param(
             [int] $StatusCode = 200,
             [string] $Html = ''
@@ -44,7 +56,8 @@ Describe 'Get-NDESOTP' {
                 New-MockNdesResponse -StatusCode 200 -Html '<html><body>ABCDEF0123456789</body></html>'
             }
 
-            Get-NDESOTP -ComputerName 'ndes.contoso.com' -NoSSL -WarningAction SilentlyContinue | Should -Be 'ABCDEF0123456789'
+            Get-NDESOTP -ComputerName 'ndes.contoso.com' -NoSSL -WarningAction SilentlyContinue |
+                Should -Be 'ABCDEF0123456789'
             Should -Invoke Invoke-WebRequest -ModuleName PSCertificateEnrollment -Times 1
         }
     }

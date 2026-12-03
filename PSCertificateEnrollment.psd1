@@ -9,31 +9,31 @@
 @{
 
     # Script module or binary module file associated with this manifest.
-    RootModule = 'PSCertificateEnrollment.psm1'
+    RootModule           = 'PSCertificateEnrollment.psm1'
 
     # Version number of this module.
-    ModuleVersion = '1.0.12'
+    ModuleVersion        = '1.0.13'
 
     # Supported PSEditions.
     CompatiblePSEditions = @("Desktop", "Core")
 
     # ID used to uniquely identify this module
-    GUID = '74768cbe-add9-4b55-b060-a9461a16e98d'
+    GUID                 = '74768cbe-add9-4b55-b060-a9461a16e98d'
 
     # Author of this module
-    Author = 'Uwe Gradenegger'
+    Author               = 'Uwe Gradenegger'
 
     # Company or vendor of this module
-    CompanyName = 'Uwe Gradenegger'
+    CompanyName          = 'Uwe Gradenegger'
 
     # Copyright statement for this module
-    Copyright = '(c) 2020-2026 Uwe Gradenegger. All rights reserved.'
+    Copyright            = '(c) 2020-2026 Uwe Gradenegger. All rights reserved.'
 
     # Description of the functionality provided by this module
-    Description = 'PowerShell Module for various PKI-related tasks.'
+    Description          = 'PowerShell Module for various PKI-related tasks.'
 
     # Minimum version of the Windows PowerShell engine required by this module
-    PowerShellVersion = '5.1'
+    PowerShellVersion    = '5.1'
 
     # Name of the Windows PowerShell host required by this module
     # PowerShellHostName = ''
@@ -41,10 +41,12 @@
     # Minimum version of the Windows PowerShell host required by this module
     # PowerShellHostVersion = ''
 
-    # Minimum version of Microsoft .NET Framework required by this module. This prerequisite is valid for the PowerShell Desktop edition only.
+    # Minimum version of Microsoft .NET Framework required by this module. This prerequisite is valid for the PowerShell
+    # Desktop edition only.
     # DotNetFrameworkVersion = 'v4.6'
 
-    # Minimum version of the common language runtime (CLR) required by this module. This prerequisite is valid for the PowerShell Desktop edition only.
+    # Minimum version of the common language runtime (CLR) required by this module. This prerequisite is valid for the
+    # PowerShell Desktop edition only.
     # CLRVersion = ''
 
     # Processor architecture (None, X86, Amd64) required by this module
@@ -54,7 +56,7 @@
     # RequiredModules = @()
 
     # Assemblies that must be loaded prior to importing this module
-    RequiredAssemblies = @(
+    RequiredAssemblies   = @(
         'System.Security'
     )
 
@@ -70,8 +72,9 @@
     # Modules to import as nested modules of the module specified in RootModule/ModuleToProcess
     # NestedModules = @()
 
-    # Functions to export from this module, for best performance, do not use wildcards and do not delete the entry, use an empty array if there are no functions to export.
-    FunctionsToExport = @(
+    # Functions to export from this module, for best performance, do not use wildcards and do not delete the entry, use
+    # an empty array if there are no functions to export.
+    FunctionsToExport    = @(
         'Get-NDESOTP',
         'Get-SCEPCertificate',
         'Get-KeyStorageProvider',
@@ -84,7 +87,7 @@
         'Set-RemoteDesktopCertificate',
         'Invoke-AutoEnrollmentTask',
         'Get-ESTCertificate',
-        'Get-ESTCACertificates',
+        'Get-ESTCACertificate',
         'Get-XCEPEnrollmentPolicy',
         'New-EnrollmentPolicy',
         'Get-EnrollmentPolicy',
@@ -92,19 +95,23 @@
         'Clear-EnrollmentPolicyCache',
         'Get-WSTEPResponse',
         'Grant-PrivateKeyPermission',
-        'Get-PGWYCertificate'
+        'Get-PGWYCertificate',
+        'Get-ACMECertID'
     )
 
-    # Cmdlets to export from this module, for best performance, do not use wildcards and do not delete the entry, use an empty array if there are no cmdlets to export.
-    CmdletsToExport = @()
+    # Cmdlets to export from this module, for best performance, do not use wildcards and do not delete the entry, use an
+    # empty array if there are no cmdlets to export.
+    CmdletsToExport      = @()
 
     # Variables to export from this module
-    VariablesToExport = '*'
+    VariablesToExport    = @()
 
-    # Aliases to export from this module, for best performance, do not use wildcards and do not delete the entry, use an empty array if there are no aliases to export.
-    AliasesToExport = @(
+    # Aliases to export from this module, for best performance, do not use wildcards and do not delete the entry, use an
+    # empty array if there are no aliases to export.
+    AliasesToExport      = @(
         'Get-NDESCertificate',
-        'Clear-XCEPEnrollmentPolicyCache'
+        'Clear-XCEPEnrollmentPolicyCache',
+        'Get-ESTCACertificates'
     )
 
     # DSC resources to export from this module
@@ -116,16 +123,17 @@
     # List of all files packaged with this module
     # FileList = @()
 
-    # Private data to pass to the module specified in RootModule/ModuleToProcess. This may also contain a PSData hashtable with additional module metadata used by PowerShell.
-    PrivateData = @{
+    # Private data to pass to the module specified in RootModule/ModuleToProcess. This may also contain a PSData
+    # hashtable with additional module metadata used by PowerShell.
+    PrivateData          = @{
 
         PSData = @{
 
             # The primary categorization of this module (from the TechNet Gallery tech tree).
-            Category = "Scripting Techniques"
+            Category   = "Scripting Techniques"
 
             # Tags applied to this module. These help with module discovery in online galleries.
-            Tags = @(
+            Tags       = @(
                 'SCEP',
                 'NDES',
                 'PKI',

@@ -1,4 +1,4 @@
-BeforeAll {
+﻿BeforeAll {
     Import-Module "$PSScriptRoot\..\..\PSCertificateEnrollment.psd1" -Force
 }
 
@@ -10,7 +10,8 @@ Describe 'New-TemplateExtension' {
 
     It 'encodes the template OID with the default version 100.1' {
         InModuleScope PSCertificateEnrollment {
-            $Result = [BitConverter]::ToString([Convert]::FromBase64String((New-TemplateExtension -ObjectIdentifier '1.3.6.1.4.1.311.21.8.1.2'))) -replace '-'
+            $Result = [BitConverter]::ToString([Convert]::FromBase64String(
+                    (New-TemplateExtension -ObjectIdentifier '1.3.6.1.4.1.311.21.8.1.2'))) -replace '-'
 
             # 30 13                              SEQUENCE (CertificateTemplate)
             #   06 0B 2B06010401823715080102     OID 1.3.6.1.4.1.311.21.8.1.2

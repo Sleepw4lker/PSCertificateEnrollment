@@ -1,4 +1,4 @@
-BeforeAll {
+﻿BeforeAll {
     Import-Module "$PSScriptRoot\..\..\PSCertificateEnrollment.psd1" -Force
 
     # In-memory signer only - nothing is written to a certificate store
@@ -6,11 +6,18 @@ BeforeAll {
     $Request = [System.Security.Cryptography.X509Certificates.CertificateRequest]::new(
         'CN=PesterTest Signer', $Key, [System.Security.Cryptography.HashAlgorithmName]::SHA256,
         [System.Security.Cryptography.RSASignaturePadding]::Pkcs1)
-    $Script:Signer = $Request.CreateSelfSigned([DateTimeOffset]::UtcNow.AddMinutes(-5), [DateTimeOffset]::UtcNow.AddHours(1))
+    $Script:Signer = $Request.CreateSelfSigned(
+        [DateTimeOffset]::UtcNow.AddMinutes(-5), [DateTimeOffset]::UtcNow.AddHours(1))
 
     $Script:Data = [System.Text.Encoding]::ASCII.GetBytes('data to sign')
 
-    function ConvertFrom-SignedCms {
+    function ConvertFrom-SignedCmsMessage {
+        <#
+        .SYNOPSIS
+        Decodes a CMS message into a SignedCms object.
+        #>
+        [CmdletBinding()]
+        [OutputType([System.Security.Cryptography.Pkcs.SignedCms])]
         param([byte[]] $Encoded, [bool] $Detached)
         $Cms = [System.Security.Cryptography.Pkcs.SignedCms]::new(
             [System.Security.Cryptography.Pkcs.ContentInfo]::new([byte[]]$Script:Data), $Detached)
@@ -24,15 +31,15 @@ AfterAll {
     Remove-Module -Name PSCertificateEnrollment -Force -ErrorAction SilentlyContinue
 }
 
-Describe 'New-SignedCms' {
+Describe 'New-SignedCmsMessage' {
 
     It 'signs the data with the signer certificate and embeds it' {
         $Encoded = InModuleScope PSCertificateEnrollment -Parameters @{ Data = $Script:Data; Signer = $Script:Signer } {
             param($Data, $Signer)
-            New-SignedCms -DataToSign $Data -SignerCertificate $Signer
+            New-SignedCmsMessage -DataToSign $Data -SignerCertificate $Signer
         }
 
-        $Cms = ConvertFrom-SignedCms -Encoded $Encoded -Detached $false
+        $Cms = ConvertFrom-SignedCmsMessage -Encoded $Encoded -Detached $false
 
         $Cms.Detached | Should -BeFalse
         $Cms.ContentInfo.Content | Should -Be $Script:Data
@@ -44,11 +51,11 @@ Describe 'New-SignedCms' {
     It 'leaves the data out with -Detached' {
         $Encoded = InModuleScope PSCertificateEnrollment -Parameters @{ Data = $Script:Data; Signer = $Script:Signer } {
             param($Data, $Signer)
-            New-SignedCms -DataToSign $Data -SignerCertificate $Signer -Detached
+            New-SignedCmsMessage -DataToSign $Data -SignerCertificate $Signer -Detached
         }
 
         # Decoding with the content supplied separately only verifies if the signature covers it
-        $Cms = ConvertFrom-SignedCms -Encoded $Encoded -Detached $true
+        $Cms = ConvertFrom-SignedCmsMessage -Encoded $Encoded -Detached $true
 
         $Cms.Detached | Should -BeTrue
         { $Cms.CheckSignature($true) } | Should -Not -Throw
@@ -57,9 +64,8 @@ Describe 'New-SignedCms' {
 
     It 'fails for a signer certificate without a private key' {
         InModuleScope PSCertificateEnrollment -Parameters @{ Data = $Script:Data; RawData = $Script:Signer.RawData } {
-            param($Data, $RawData)
             $PublicOnly = [System.Security.Cryptography.X509Certificates.X509Certificate2]::new([byte[]]$RawData)
-            { New-SignedCms -DataToSign $Data -SignerCertificate $PublicOnly } | Should -Throw
+            { New-SignedCmsMessage -DataToSign $Data -SignerCertificate $PublicOnly } | Should -Throw
         }
     }
 }

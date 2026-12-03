@@ -1,4 +1,4 @@
-BeforeAll {
+﻿BeforeAll {
     Import-Module "$PSScriptRoot\..\..\PSCertificateEnrollment.psd1" -Force
 }
 
@@ -10,7 +10,8 @@ Describe 'New-ApplicationPoliciesExtension' {
 
     It 'encodes a single policy as a SEQUENCE of one PolicyInformation' {
         InModuleScope PSCertificateEnrollment {
-            $Result = [BitConverter]::ToString([Convert]::FromBase64String((New-ApplicationPoliciesExtension -ApplicationPolicies ServerAuthentication))) -replace '-'
+            $Result = [BitConverter]::ToString([Convert]::FromBase64String(
+                    (New-ApplicationPoliciesExtension -ApplicationPolicies ServerAuthentication))) -replace '-'
 
             # 30 0C                              SEQUENCE (CertificatePolicies)
             #   30 0A                            SEQUENCE (PolicyInformation)
@@ -21,7 +22,8 @@ Describe 'New-ApplicationPoliciesExtension' {
 
     It 'sorts by name and removes duplicates' {
         InModuleScope PSCertificateEnrollment {
-            $Base64 = New-ApplicationPoliciesExtension -ApplicationPolicies ServerAuthentication, ClientAuthentication, ClientAuthentication
+            $Base64 = New-ApplicationPoliciesExtension `
+                -ApplicationPolicies ServerAuthentication, ClientAuthentication, ClientAuthentication
             $Result = [BitConverter]::ToString([Convert]::FromBase64String($Base64)) -replace '-'
 
             # 30 18 <clientAuth PolicyInformation> <serverAuth PolicyInformation>
@@ -40,7 +42,8 @@ Describe 'New-ApplicationPoliciesExtension' {
 
     It 'accepts the ApplicationPolicy alias' {
         InModuleScope PSCertificateEnrollment {
-            $Result = [BitConverter]::ToString([Convert]::FromBase64String((New-ApplicationPoliciesExtension -ApplicationPolicy ServerAuthentication))) -replace '-'
+            $Result = [BitConverter]::ToString([Convert]::FromBase64String(
+                    (New-ApplicationPoliciesExtension -ApplicationPolicy ServerAuthentication))) -replace '-'
 
             $Result | Should -Be '300C300A06082B06010505070301'
         }

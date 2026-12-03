@@ -1,4 +1,4 @@
-BeforeAll {
+﻿BeforeAll {
     Import-Module "$PSScriptRoot\..\..\PSCertificateEnrollment.psd1" -Force
 }
 
@@ -10,7 +10,8 @@ Describe 'New-SmimeCapabilitiesExtension' {
 
     It 'encodes aes256 without parameters' {
         InModuleScope PSCertificateEnrollment {
-            $Result = [BitConverter]::ToString([Convert]::FromBase64String((New-SmimeCapabilitiesExtension -Smime aes256))) -replace '-'
+            $Result = [BitConverter]::ToString(
+                [Convert]::FromBase64String((New-SmimeCapabilitiesExtension -Smime aes256))) -replace '-'
 
             # 30 0D                              SEQUENCE (SMIMECapabilities)
             #   30 0B                            SEQUENCE (SMIMECapability)
@@ -21,7 +22,8 @@ Describe 'New-SmimeCapabilitiesExtension' {
 
     It 'encodes rc2 with a 128 bit key length parameter' {
         InModuleScope PSCertificateEnrollment {
-            $Result = [BitConverter]::ToString([Convert]::FromBase64String((New-SmimeCapabilitiesExtension -Smime rc2))) -replace '-'
+            $Result = [BitConverter]::ToString(
+                [Convert]::FromBase64String((New-SmimeCapabilitiesExtension -Smime rc2))) -replace '-'
 
             # 30 10
             #   30 0E
@@ -33,7 +35,8 @@ Describe 'New-SmimeCapabilitiesExtension' {
 
     It 'keeps input order, since capabilities are listed by preference' {
         InModuleScope PSCertificateEnrollment {
-            $Result = [BitConverter]::ToString([Convert]::FromBase64String((New-SmimeCapabilitiesExtension -Smime sha256, aes256))) -replace '-'
+            $Result = [BitConverter]::ToString(
+                [Convert]::FromBase64String((New-SmimeCapabilitiesExtension -Smime sha256, aes256))) -replace '-'
 
             # 30 1A <sha256> <aes256>
             $Result | Should -Be ('301A' +
@@ -44,7 +47,8 @@ Describe 'New-SmimeCapabilitiesExtension' {
 
     It 'removes duplicates, keeping the first occurrence' {
         InModuleScope PSCertificateEnrollment {
-            $Result = [BitConverter]::ToString([Convert]::FromBase64String((New-SmimeCapabilitiesExtension -Smime sha256, aes256, sha256, aes256))) -replace '-'
+            $Result = [BitConverter]::ToString([Convert]::FromBase64String(
+                    (New-SmimeCapabilitiesExtension -Smime sha256, aes256, sha256, aes256))) -replace '-'
 
             $Result | Should -Be ('301A' +
                 '300B0609608648016503040201' +
@@ -54,7 +58,8 @@ Describe 'New-SmimeCapabilitiesExtension' {
 
     It 'treats differently cased names as duplicates' {
         InModuleScope PSCertificateEnrollment {
-            $Result = [BitConverter]::ToString([Convert]::FromBase64String((New-SmimeCapabilitiesExtension -Smime aes256, AES256))) -replace '-'
+            $Result = [BitConverter]::ToString(
+                [Convert]::FromBase64String((New-SmimeCapabilitiesExtension -Smime aes256, AES256))) -replace '-'
 
             $Result | Should -Be '300D300B060960864801650304012A'
         }
@@ -62,7 +67,8 @@ Describe 'New-SmimeCapabilitiesExtension' {
 
     It 'still encodes rc2 with 128 bits when given in upper case' {
         InModuleScope PSCertificateEnrollment {
-            $Result = [BitConverter]::ToString([Convert]::FromBase64String((New-SmimeCapabilitiesExtension -Smime RC2))) -replace '-'
+            $Result = [BitConverter]::ToString(
+                [Convert]::FromBase64String((New-SmimeCapabilitiesExtension -Smime RC2))) -replace '-'
 
             $Result | Should -Be '3010300E06082A864886F70D030202020080'
         }
@@ -70,7 +76,8 @@ Describe 'New-SmimeCapabilitiesExtension' {
 
     It 'accepts the SmimeCapabilities alias' {
         InModuleScope PSCertificateEnrollment {
-            $Result = [BitConverter]::ToString([Convert]::FromBase64String((New-SmimeCapabilitiesExtension -SmimeCapabilities aes256))) -replace '-'
+            $Result = [BitConverter]::ToString(
+                [Convert]::FromBase64String((New-SmimeCapabilitiesExtension -SmimeCapabilities aes256))) -replace '-'
 
             $Result | Should -Be '300D300B060960864801650304012A'
         }

@@ -1,4 +1,4 @@
-BeforeAll {
+﻿BeforeAll {
     Import-Module "$PSScriptRoot\..\..\PSCertificateEnrollment.psd1" -Force
 }
 
@@ -10,7 +10,8 @@ Describe 'New-ExtendedKeyUsageExtension' {
 
     It 'encodes ServerAuthentication as a SEQUENCE of one OID' {
         InModuleScope PSCertificateEnrollment {
-            $Result = [BitConverter]::ToString([Convert]::FromBase64String((New-ExtendedKeyUsageExtension -Eku ServerAuthentication))) -replace '-'
+            $Result = [BitConverter]::ToString(
+                [Convert]::FromBase64String((New-ExtendedKeyUsageExtension -Eku ServerAuthentication))) -replace '-'
 
             # 30 0A                              SEQUENCE (ExtKeyUsageSyntax)
             #   06 08 2B06010505070301           OID 1.3.6.1.5.5.7.3.1 (serverAuth)
@@ -20,7 +21,8 @@ Describe 'New-ExtendedKeyUsageExtension' {
 
     It 'sorts by name and removes duplicates' {
         InModuleScope PSCertificateEnrollment {
-            $Bytes = [Convert]::FromBase64String((New-ExtendedKeyUsageExtension -Eku ServerAuthentication, ClientAuthentication, ClientAuthentication))
+            $Bytes = [Convert]::FromBase64String(
+                (New-ExtendedKeyUsageExtension -Eku ServerAuthentication, ClientAuthentication, ClientAuthentication))
 
             # 30 14
             #   06 08 2B06010505070302           OID 1.3.6.1.5.5.7.3.2 (clientAuth)
@@ -29,7 +31,8 @@ Describe 'New-ExtendedKeyUsageExtension' {
 
             $Decoded = [System.Security.Cryptography.X509Certificates.X509EnhancedKeyUsageExtension]::new(
                 [System.Security.Cryptography.AsnEncodedData]::new('2.5.29.37', $Bytes), $false)
-            @($Decoded.EnhancedKeyUsages | ForEach-Object { $_.Value }) | Should -Be @('1.3.6.1.5.5.7.3.2', '1.3.6.1.5.5.7.3.1')
+            @($Decoded.EnhancedKeyUsages | ForEach-Object { $_.Value }) |
+                Should -Be @('1.3.6.1.5.5.7.3.2', '1.3.6.1.5.5.7.3.1')
         }
     }
 
@@ -37,8 +40,8 @@ Describe 'New-ExtendedKeyUsageExtension' {
         InModuleScope PSCertificateEnrollment {
             # Used to fail inside CertEnroll ("The file exists. 0x80070050") and return nothing
             $Result = [BitConverter]::ToString([Convert]::FromBase64String((
-                New-ExtendedKeyUsageExtension -Eku ServerAuthentication, serverauthentication -ErrorAction Stop
-            ))) -replace '-'
+                        New-ExtendedKeyUsageExtension -Eku ServerAuthentication, serverauthentication -ErrorAction Stop
+                    ))) -replace '-'
 
             $Result | Should -Be '300A06082B06010505070301'
         }
@@ -50,7 +53,8 @@ Describe 'New-ExtendedKeyUsageExtension' {
     ) {
         InModuleScope PSCertificateEnrollment -Parameters @{ Alias = $Alias } {
             $Parameters = @{ $Alias = 'ServerAuthentication' }
-            $Result = [BitConverter]::ToString([Convert]::FromBase64String((New-ExtendedKeyUsageExtension @Parameters))) -replace '-'
+            $Result = [BitConverter]::ToString(
+                [Convert]::FromBase64String((New-ExtendedKeyUsageExtension @Parameters))) -replace '-'
 
             $Result | Should -Be '300A06082B06010505070301'
         }

@@ -1,9 +1,24 @@
+﻿[Diagnostics.CodeAnalysis.SuppressMessageAttribute(
+    'PSAvoidUsingConvertToSecureStringWithPlainText', 'ConvertTo-SecureString',
+    Justification = 'Test data: a dummy password for a mocked endpoint, protecting nothing.')]
+param()
+
 BeforeAll {
     Import-Module "$PSScriptRoot\..\..\PSCertificateEnrollment.psd1" -Force
 
     # Stand-in for the CertificateAuthority.Request COM object: records every call, answers with
     # the given disposition. No CA is ever contacted.
     function New-FakeCaRequest {
+        <#
+        .SYNOPSIS
+        Builds a stand-in for the CertificateAuthority.Request COM object that records its calls.
+        #>
+        [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '',
+            Justification = 'Builds an in-memory stand-in for a COM object; nothing outside the process changes.')]
+        [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSReviewUnusedParameter', 'Window',
+            Justification = 'Mirrors ICertRequest3.SetCredential: the module passes all four arguments by position.')]
+        [CmdletBinding()]
+        [OutputType([System.Management.Automation.PSCustomObject])]
         param([int] $Disposition = 3, [int] $LastStatus = 0)
 
         $Fake = [PSCustomObject]@{
@@ -13,7 +28,13 @@ BeforeAll {
         }
         $Fake | Add-Member -MemberType ScriptMethod -Name Submit -Value {
             param($Flags, $Request, $Attributes, $Config)
-            $this.Calls.Add([PSCustomObject]@{ Method = 'Submit'; Flags = $Flags; Request = $Request; Attributes = $Attributes; Config = $Config })
+            $this.Calls.Add([PSCustomObject]@{
+                    Method     = 'Submit'
+                    Flags      = $Flags
+                    Request    = $Request
+                    Attributes = $Attributes
+                    Config     = $Config
+                })
             $this.Disposition
         }
         $Fake | Add-Member -MemberType ScriptMethod -Name RetrievePending -Value {
@@ -23,14 +44,23 @@ BeforeAll {
         }
         $Fake | Add-Member -MemberType ScriptMethod -Name SetCredential -Value {
             param($Window, $AuthType, $Name, $Secret)
-            $this.Calls.Add([PSCustomObject]@{ Method = 'SetCredential'; AuthType = $AuthType; Name = $Name; Secret = $Secret })
+            $this.Calls.Add([PSCustomObject]@{
+                    Method   = 'SetCredential'
+                    AuthType = $AuthType
+                    Name     = $Name
+                    Secret   = $Secret
+                })
         }
         $Fake | Add-Member -MemberType ScriptMethod -Name GetLastStatus -Value { $this.LastStatus }
         $Fake | Add-Member -MemberType ScriptMethod -Name GetRequestId -Value { 42 }
         $Fake | Add-Member -MemberType ScriptMethod -Name GetCertificate -Value {
             param($Flags)
             $Base64 = [Convert]::ToBase64String($Script:IssuedCertificate.RawData)
-            if ($Flags -eq 0) { "-----BEGIN CERTIFICATE-----`r`n$Base64`r`n-----END CERTIFICATE-----`r`n" } else { $Base64 }
+            if ($Flags -eq 0) {
+                "-----BEGIN CERTIFICATE-----`r`n$Base64`r`n-----END CERTIFICATE-----`r`n"
+            } else {
+                $Base64
+            }
         }
         $Fake
     }
@@ -39,7 +69,8 @@ BeforeAll {
     $Request = [System.Security.Cryptography.X509Certificates.CertificateRequest]::new(
         'CN=PesterTest Issued', $Key, [System.Security.Cryptography.HashAlgorithmName]::SHA256,
         [System.Security.Cryptography.RSASignaturePadding]::Pkcs1)
-    $Script:IssuedCertificate = $Request.CreateSelfSigned([DateTimeOffset]::UtcNow.AddMinutes(-5), [DateTimeOffset]::UtcNow.AddHours(1))
+    $Script:IssuedCertificate = $Request.CreateSelfSigned(
+        [DateTimeOffset]::UtcNow.AddMinutes(-5), [DateTimeOffset]::UtcNow.AddHours(1))
 
     $Script:Csr = "-----BEGIN NEW CERTIFICATE REQUEST-----`r`nAQID`r`n-----END NEW CERTIFICATE REQUEST-----`r`n"
     $Script:RpcConfig = 'ca.contoso.com\Contoso Issuing CA'
@@ -54,9 +85,12 @@ Describe 'Get-IssuedCertificate' {
 
     BeforeEach {
         $Script:Fake = New-FakeCaRequest
-        Mock New-Object -ModuleName PSCertificateEnrollment -ParameterFilter { $ComObject -eq 'CertificateAuthority.Request' } { $Script:Fake }
+        Mock New-Object -ModuleName PSCertificateEnrollment `
+            -ParameterFilter { $ComObject -eq 'CertificateAuthority.Request' } { $Script:Fake }
         # Every other New-Object call (e.g. the Win32Exception for the status message) stays real
-        Mock New-Object -ModuleName PSCertificateEnrollment { Microsoft.PowerShell.Utility\New-Object @PesterBoundParameters }
+        Mock New-Object -ModuleName PSCertificateEnrollment {
+            Microsoft.PowerShell.Utility\New-Object @PesterBoundParameters
+        }
         # The fake is no COM object, so it cannot go through the real release
         Mock Unregister-ComObject -ModuleName PSCertificateEnrollment -RemoveParameterType ComObject {}
     }
@@ -76,7 +110,7 @@ Describe 'Get-IssuedCertificate' {
         It 'submits the request to the CA with no attributes' {
             $null = Get-IssuedCertificate -CertificateRequest $Script:Csr -ConfigString $Script:RpcConfig
 
-            $Submit = $Script:Fake.Calls | Where-Object Method -eq 'Submit'
+            $Submit = $Script:Fake.Calls | Where-Object Method -EQ 'Submit'
             $Submit.Flags | Should -Be 0xff # CR_IN_ENCODEANY
             $Submit.Request | Should -Be $Script:Csr
             $Submit.Attributes | Should -BeNullOrEmpty
@@ -85,25 +119,31 @@ Describe 'Get-IssuedCertificate' {
         }
 
         It 'passes the template and further attributes newline-separated' {
-            $null = Get-IssuedCertificate -CertificateRequest $Script:Csr -ConfigString $Script:RpcConfig -CertificateTemplate 'WebServer' -RequestAttributes 'SAN:dns=www.contoso.com'
+            $null = Get-IssuedCertificate -CertificateRequest $Script:Csr -ConfigString $Script:RpcConfig `
+                -CertificateTemplate 'WebServer' -RequestAttributes 'SAN:dns=www.contoso.com'
 
-            ($Script:Fake.Calls | Where-Object Method -eq 'Submit').Attributes |
+            ($Script:Fake.Calls | Where-Object Method -EQ 'Submit').Attributes |
                 Should -Be ("SAN:dns=www.contoso.com" + [Environment]::NewLine + "CertificateTemplate:WebServer")
         }
 
         It 'submits with the machine identity for -MachineContext when elevated' {
             Mock Test-IsElevated -ModuleName PSCertificateEnrollment { $true }
 
-            $null = Get-IssuedCertificate -CertificateRequest $Script:Csr -ConfigString $Script:RpcConfig -MachineContext
+            $null = Get-IssuedCertificate -CertificateRequest $Script:Csr -ConfigString $Script:RpcConfig `
+                -MachineContext
 
-            ($Script:Fake.Calls | Where-Object Method -eq 'Submit').Flags | Should -Be (0xff -bor 0x100000) # CR_IN_MACHINE
+            ($Script:Fake.Calls | Where-Object Method -EQ 'Submit').Flags |
+                Should -Be (0xff -bor 0x100000) # CR_IN_MACHINE
         }
 
         It 'refuses -MachineContext without elevation' {
             Mock Test-IsElevated -ModuleName PSCertificateEnrollment { $false }
 
-            { Get-IssuedCertificate -CertificateRequest $Script:Csr -ConfigString $Script:RpcConfig -MachineContext -ErrorAction Stop } | Should -Throw '*Elevation*'
-            Should -Invoke New-Object -ModuleName PSCertificateEnrollment -Times 0 -Exactly -ParameterFilter { $ComObject -eq 'CertificateAuthority.Request' }
+            { Get-IssuedCertificate -CertificateRequest $Script:Csr -ConfigString $Script:RpcConfig -MachineContext `
+                    -ErrorAction Stop } |
+                Should -Throw '*Elevation*'
+            Should -Invoke New-Object -ModuleName PSCertificateEnrollment -Times 0 -Exactly `
+                -ParameterFilter { $ComObject -eq 'CertificateAuthority.Request' }
         }
     }
 
@@ -133,7 +173,9 @@ Describe 'Get-IssuedCertificate' {
         It 'writes an error for an unknown disposition' {
             $Script:Fake.Disposition = 99
 
-            { Get-IssuedCertificate -CertificateRequest $Script:Csr -ConfigString $Script:RpcConfig -ErrorAction Stop } | Should -Throw '*unsupported Disposition Code 99*'
+            { Get-IssuedCertificate -CertificateRequest $Script:Csr -ConfigString $Script:RpcConfig `
+                    -ErrorAction Stop } |
+                Should -Throw '*unsupported Disposition Code 99*'
         }
     }
 
@@ -143,32 +185,37 @@ Describe 'Get-IssuedCertificate' {
             $Result = Get-IssuedCertificate -RequestId 42 -ConfigString $Script:RpcConfig
 
             $Result.Certificate.Thumbprint | Should -Be $Script:IssuedCertificate.Thumbprint
-            $Retrieve = $Script:Fake.Calls | Where-Object Method -eq 'RetrievePending'
+            $Retrieve = $Script:Fake.Calls | Where-Object Method -EQ 'RetrievePending'
             $Retrieve.RequestId | Should -Be 42
             $Retrieve.Config | Should -Be $Script:RpcConfig
             $Script:Fake.Calls.Method | Should -Not -Contain 'Submit'
         }
 
         It 'rejects request ID 0' {
-            { Get-IssuedCertificate -RequestId 0 -ConfigString $Script:RpcConfig } | Should -Throw -ErrorId 'ParameterArgumentValidationError,Get-IssuedCertificate'
+            { Get-IssuedCertificate -RequestId 0 -ConfigString $Script:RpcConfig } |
+                Should -Throw -ErrorId 'ParameterArgumentValidationError,Get-IssuedCertificate'
         }
     }
 
     Context 'submission over WSTEP' {
 
         It 'uses Kerberos for a *Kerberos endpoint' {
-            $null = Get-IssuedCertificate -CertificateRequest $Script:Csr -ConfigString 'https://ces.contoso.com/Contoso-CA_CES_Kerberos/service.svc/CES'
+            $null = Get-IssuedCertificate -CertificateRequest $Script:Csr `
+                -ConfigString 'https://ces.contoso.com/Contoso-CA_CES_Kerberos/service.svc/CES'
 
-            $Credential = $Script:Fake.Calls | Where-Object Method -eq 'SetCredential'
+            $Credential = $Script:Fake.Calls | Where-Object Method -EQ 'SetCredential'
             $Credential.AuthType | Should -Be 2 # X509AuthKerberos
         }
 
         It 'uses the credential for a *UsernamePassword endpoint' {
-            $Credential = [PSCredential]::new('CONTOSO\user', (ConvertTo-SecureString -String 'p@ss' -AsPlainText -Force))
+            $Credential = [PSCredential]::new(
+                'CONTOSO\user', (ConvertTo-SecureString -String 'p@ss' -AsPlainText -Force))
 
-            $null = Get-IssuedCertificate -CertificateRequest $Script:Csr -ConfigString 'https://ces.contoso.com/Contoso-CA_CES_UsernamePassword/service.svc/CES' -Credential $Credential
+            $null = Get-IssuedCertificate -CertificateRequest $Script:Csr `
+                -ConfigString 'https://ces.contoso.com/Contoso-CA_CES_UsernamePassword/service.svc/CES' `
+                -Credential $Credential
 
-            $Call = $Script:Fake.Calls | Where-Object Method -eq 'SetCredential'
+            $Call = $Script:Fake.Calls | Where-Object Method -EQ 'SetCredential'
             $Call.AuthType | Should -Be 4 # X509AuthUsername
             $Call.Name | Should -Be 'CONTOSO\user'
             $Call.Secret | Should -Be 'p@ss'
@@ -177,24 +224,33 @@ Describe 'Get-IssuedCertificate' {
         It 'uses the client certificate for a *Certificate endpoint' {
             $Thumbprint = 'A' * 40
 
-            $null = Get-IssuedCertificate -CertificateRequest $Script:Csr -ConfigString 'https://ces.contoso.com/Contoso-CA_CES_Certificate/service.svc/CES' -ClientCertificate $Thumbprint
+            $null = Get-IssuedCertificate -CertificateRequest $Script:Csr `
+                -ConfigString 'https://ces.contoso.com/Contoso-CA_CES_Certificate/service.svc/CES' `
+                -ClientCertificate $Thumbprint
 
-            $Call = $Script:Fake.Calls | Where-Object Method -eq 'SetCredential'
+            $Call = $Script:Fake.Calls | Where-Object Method -EQ 'SetCredential'
             $Call.AuthType | Should -Be 8 # X509AuthCertificate
             $Call.Name | Should -Be $Thumbprint
         }
 
         It 'recognizes an endpoint URL starting with HTTPS:// in upper case' {
-            $null = Get-IssuedCertificate -CertificateRequest $Script:Csr -ConfigString 'HTTPS://ces.contoso.com/Contoso-CA_CES_Kerberos/service.svc/CES'
+            $null = Get-IssuedCertificate -CertificateRequest $Script:Csr `
+                -ConfigString 'HTTPS://ces.contoso.com/Contoso-CA_CES_Kerberos/service.svc/CES'
 
-            ($Script:Fake.Calls | Where-Object Method -eq 'SetCredential').AuthType | Should -Be 2
+            ($Script:Fake.Calls | Where-Object Method -EQ 'SetCredential').AuthType | Should -Be 2
         }
 
         It 'requires <Missing> for a *<Endpoint> endpoint' -ForEach @(
             @{ Missing = '-Credential'; Endpoint = 'UsernamePassword'; Message = '*Credentials*' }
-            @{ Missing = '-ClientCertificate'; Endpoint = 'Certificate'; Message = '*Client Authentication Certificate*' }
+            @{
+                Missing  = '-ClientCertificate'
+                Endpoint = 'Certificate'
+                Message  = '*Client Authentication Certificate*'
+            }
         ) {
-            { Get-IssuedCertificate -CertificateRequest $Script:Csr -ConfigString "https://ces.contoso.com/Contoso-CA_CES_$Endpoint/service.svc/CES" -ErrorAction Stop } |
+            { Get-IssuedCertificate -CertificateRequest $Script:Csr `
+                    -ConfigString "https://ces.contoso.com/Contoso-CA_CES_$Endpoint/service.svc/CES" `
+                    -ErrorAction Stop } |
                 Should -Throw $Message
             $Script:Fake.Calls.Method | Should -Not -Contain 'Submit'
         }
@@ -203,7 +259,9 @@ Describe 'Get-IssuedCertificate' {
             @{ Missing = '-Credential'; Endpoint = 'UsernamePassword' }
             @{ Missing = '-ClientCertificate'; Endpoint = 'Certificate' }
         ) {
-            $null = Get-IssuedCertificate -CertificateRequest $Script:Csr -ConfigString "https://ces.contoso.com/Contoso-CA_CES_$Endpoint/service.svc/CES" -ErrorAction SilentlyContinue
+            $null = Get-IssuedCertificate -CertificateRequest $Script:Csr `
+                -ConfigString "https://ces.contoso.com/Contoso-CA_CES_$Endpoint/service.svc/CES" `
+                -ErrorAction SilentlyContinue
 
             Should -Invoke Unregister-ComObject -ModuleName PSCertificateEnrollment -Times 1 -Exactly
         }
